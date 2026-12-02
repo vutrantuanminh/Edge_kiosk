@@ -1,0 +1,43 @@
+import { IsString, IsNotEmpty, IsOptional, MaxLength, IsEnum, IsUUID } from 'class-validator';
+import { EquipmentStatus } from '../equipment.entity.js';
+
+export class UpdateEquipmentDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(64)
+  epc?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(50)
+  type?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  room?: string;
+
+  @IsOptional()
+  @IsUUID()
+  lectureHallId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  createdByManagerId?: string;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+
+  @IsOptional()
+  @IsEnum(EquipmentStatus)
+  status?: EquipmentStatus;
+}

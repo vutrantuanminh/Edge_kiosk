@@ -1,0 +1,11 @@
+==================================================
+ BÁO CÁO KẾT QUẢ KIỂM THỬ THUẬT TOÁN (TẬP LFW)
+==================================================
+ - Tổng số ảnh test: 1000
+ - Số ảnh quét tìm thấy khuôn mặt: 995
+ - Số ảnh quét thất bại (Không thấy mặt): 5
+ - Tỉ lệ bắt được khuôn mặt (Detection Rate): 99.50%
+ - Tỉ lệ từ chối sai (FRR - False Rejection Rate): 0.50%
+ - Tổng thời gian xử lý: 164.34 giây
+ - Tốc độ quét trung bình: 164.34 ms/ảnh
+==================================================

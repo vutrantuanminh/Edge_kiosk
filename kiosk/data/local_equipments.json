@@ -1,0 +1,74 @@
+[
+  {
+    "id": "demo-uuid-1",
+    "epc": "EPC-MICRO-001",
+    "name": "Micro #1",
+    "type": "Microphone",
+    "status": "available",
+    "notes": "Thiết bị mẫu ban đầu",
+    "created_at": "2026-10-26 22:45:10"
+  },
+  {
+    "id": "demo-uuid-2",
+    "epc": "EPC-MICRO-002",
+    "name": "Micro #2",
+    "type": "Microphone",
+    "status": "available",
+    "notes": "Thiết bị mẫu ban đầu",
+    "created_at": "2026-10-26 22:45:10"
+  },
+  {
+    "id": "demo-uuid-3",
+    "epc": "EPC-MICRO-003",
+    "name": "Micro #3",
+    "type": "Microphone",
+    "status": "available",
+    "notes": "Thiết bị mẫu ban đầu",
+    "created_at": "2026-10-26 22:45:10"
+  },
+  {
+    "id": "demo-uuid-4",
+    "epc": "EPC-HDMI-001",
+    "name": "HDMI Cable #1",
+    "type": "HDMI",
+    "status": "available",
+    "notes": "Thiết bị mẫu ban đầu",
+    "created_at": "2026-10-26 22:45:10"
+  },
+  {
+    "id": "demo-uuid-5",
+    "epc": "EPC-HDMI-002",
+    "name": "HDMI Cable #2",
+    "type": "HDMI",
+    "status": "available",
+    "notes": "Thiết bị mẫu ban đầu",
+    "created_at": "2026-10-26 22:45:10"
+  },
+  {
+    "id": "demo-uuid-6",
+    "epc": "EPC-REMOTE-001",
+    "name": "Remote #1",
+    "type": "Remote",
+    "status": "available",
+    "notes": "Thiết bị mẫu ban đầu",
+    "created_at": "2026-10-26 22:45:10"
+  },
+  {
+    "id": "demo-uuid-7",
+    "epc": "EPC-REMOTE-002",
+    "name": "Remote #2",
+    "type": "Remote",
+    "status": "available",
+    "notes": "Thiết bị mẫu ban đầu",
+    "created_at": "2026-10-26 22:45:10"
+  },
+  {
+    "id": "demo-uuid-8",
+    "epc": "EPC-ADAPTER-001",
+    "name": "Adapter #1",
+    "type": "Adapter",
+    "status": "available",
+    "notes": "Thiết bị mẫu ban đầu",
+    "created_at": "2026-10-26 22:45:10"
+  }
+]

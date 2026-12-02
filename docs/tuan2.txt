@@ -1,0 +1,41 @@
+# DÀN Ý BÁO CÁO: MODULE NHẬN DIỆN KHUÔN MẶT LÊN JETSON NANO
+
+---
+
+## 1. TỔNG QUAN KIẾN TRÚC HỆ THỐNG
+**Mục tiêu:** Xây dựng module nhận diện khuôn mặt hoạt động tại biên (Edge AI - Jetson Nano) để định danh giáo viên mượn/trả thiết bị, thay thế thẻ từ/mã PIN.
+
+**Pipeline xử lý (4 bước cốt lõi):**
+1. **Phát hiện (Face Detection):** Tìm vị trí khuôn mặt bằng thuật toán HOG + SVM.
+2. **Căn chỉnh (Face Alignment):** Dùng 5 điểm mốc (landmarks) để xoay, chuẩn hoá ảnh về kích thước 150x150 pixel.
+3. **Rút trích đặc trưng (Feature Extraction):** Dưa qua mạng ResNet (29 layers) để lấy Vector đặc trưng 128 chiều (128D Embedding).
+4. **So khớp (Matching):** Tính khoảng cách Euclid giữa vector camera thu được và cơ sở dữ liệu. Ngưỡng chấp nhận (Tolerance) = `0.55`.
+
+---
+
+## 2. QUYẾT ĐỊNH CÔNG NGHỆ VÀ ĐÁNH GIÁ ĐÁNH ĐỔI (TRADE-OFF)
+
+| Tác vụ | Lựa chọn | Lý do (Ưu điểm > Nhược điểm) |
+|---|---|---|
+| **Dò tìm khuôn mặt** | **HOG + SVM** *(thay vì CNN/YOLO)* | Nhẹ, tính toán bằng CPU, tiết kiệm RAM/GPU cho Jetson. Nhược điểm (kém với mặt nghiêng) được khắc phục do bối cảnh Kiosk người dùng luôn nhìn thẳng. |
+| **Xử lý danh tính** | **Deep Metric Learning (ResNet)** *(thay vì Classification)* | Model học "thước đo khoảng cách" thay vì "phân loại". Thêm giáo viên mới không cần huấn luyện lại (No-retraining). Dung lượng lưu trữ siêu nhỏ (~1KB/vector). |
+| **So khớp vector** | **Khoảng cách Euclid** | Tính toán Pytago n-chiều bằng `numpy` cực nhanh (vài ms). Dễ dàng tinh chỉnh độ khắt khe qua tham số ngưỡng. |
+| **Kiến trúc UI** | **PyQt5 Đa luồng (QThread)** | Tách riêng luồng xử lý AI (0.8s/frame) và luồng Giao diện (UI). Giúp UI và phím bấm luôn mượt mà, không bị treo (freeze) khi AI đang tính. |
+
+---
+
+## 3. CÁC GIẢI PHÁP KỸ THUẬT NỔI BẬT ĐÃ TRIỂN KHAI
+
+* **Chuẩn hóa đầu vào (Normalization):** Dùng thuật toán Affine Transformation xoay khuôn mặt thẳng hàng dựa trên 5 điểm mốc trước khi đưa vào ResNet, giúp ổn định đầu ra 128 số.
+* **Cơ chế chống đăng ký trùng (Deduplication):** Tại bước Đăng ký, hệ thống quét vét cạn và so khớp vector mới với toàn bộ Database. Cảnh báo và chặn nếu khoảng cách Euclid $\le 0.55$, ngăn 1 người đăng ký 2 tài khoản.
+* **Điều hướng giới hạn tần suất (Throttling):** AI chỉ quét tối đa 1 lần/giây khi ở trạng thái `FACE_SCAN`. Các trạng thái khác (Idle, RFID) camera chỉ hiển thị, giải phóng CPU.
+* **Human-in-the-loop (Xác nhận thủ công):** Đề phòng rủi ro AI nhận nhầm, hệ thống bắt buộc giáo viên xác nhận "Đúng (Nút 2)" hoặc "Sai (Nút 1)" trước khi cho phép vào giao dịch.
+
+---
+
+## 4. XỬ LÝ SỰ CỐ THỰC TIỄN (TROUBLESHOOTING)
+
+1. **Lỗi giới hạn thư viện:** Jetson Nano dùng OS cũ, OpenCV (3.2.0) không hỗ trợ module `cv2.dnn`. Giải pháp: Loại bỏ OpenCV DNN, chuyển sang dùng `dlib` biên dịch trực tiếp từ mã nguồn.
+2. **Lỗi sai lệch đặc trưng do Resize:** Ban đầu hệ thống thu nhỏ ảnh để tăng tốc, dẫn đến vỡ chi tiết, 128 số đầu ra sai lệch hoàn toàn. Giải pháp: Ép buộc dùng ảnh gốc độ phân giải cao ở cả khâu Đăng ký và Nhận diện để đảm bảo tính nhất quán.
+
+test trên 1 data set lớn hơn

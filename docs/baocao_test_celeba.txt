@@ -1,0 +1,13 @@
+=======================================================
+ BÁO CÁO KẾT QUẢ KIỂM THỬ THUẬT TOÁN (TẬP CELEBA)
+=======================================================
+ - Tổng số ảnh test: 1000
+ - Số ảnh bắt được khuôn mặt (>= 1): 972 (97.20%)
+   + Chuẩn 1 khuôn mặt: 971 (97.10%)
+   + Phát hiện nhiều mặt (>1): 1 (0.10%)
+ - Số ảnh quét thất bại (Không thấy mặt): 28 (2.80%)
+ - Tỉ lệ từ chối sai (FRR - False Rejection Rate): 2.80%
+ - Tổng thời gian chạy: 101.22 giây
+ - Tốc độ trung bình toàn bộ (gồm I/O): 101.22 ms/ảnh
+ - Tốc độ HOG Detector thuần: 99.98 ms/ảnh
+=======================================================

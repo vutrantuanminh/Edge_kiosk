@@ -1,0 +1,1127 @@
+# HỆ THỐNG QUẢN LÝ MƯỢN TRẢ THIẾT BỊ THÔNG MINH
+
+## ỨNG DỤNG EDGE AI VÀ IoT
+
+# Bản kế hoạch triển khai Project
+
+---
+
+# Problem Statement
+
+## Bối cảnh
+
+Quản lý mượn/trả các thiết bị phục vụ giảng dạy như Micro, HDMI Cable, Remote, Adapter,... hiện vẫn có thể được thực hiện bằng hình thức ghi chép hoặc nhập liệu thủ công.
+
+## Các vấn đề cần giải quyết
+
+* Giáo viên phải nhập nhiều thông tin cho mỗi lần mượn.
+* Dữ liệu có thể bị nhập sai hoặc thiếu.
+* Khó xác định chính xác thiết bị nào đang được ai sử dụng.
+* Khó kiểm tra thiết bị trả thiếu hoặc trả nhầm.
+* Việc đối soát thiết bị phụ thuộc nhiều vào nhân viên quản lý.
+* Khi số lượng giáo viên và thiết bị tăng, việc quản lý thủ công trở nên khó mở rộng.
+
+## Bài toán đặt ra
+
+Xây dựng một hệ thống có khả năng:
+
+> **Tự động định danh người dùng → nhận diện thiết bị → kiểm tra điều kiện mượn/trả → ghi nhận giao dịch → cập nhật trạng thái thiết bị.**
+
+---
+
+# Objective
+
+Mục tiêu của project là xây dựng một prototype Kiosk thông minh có khả năng tự động hóa quy trình mượn/trả thiết bị.
+
+Các mục tiêu chính:
+
+* Nhận diện giáo viên bằng Face Recognition.
+* Nhận diện thiết bị bằng UHF RFID.
+* Kiểm tra điều kiện mượn dựa trên thông tin giáo viên và trạng thái thiết bị.
+* Quản lý trạng thái từng thiết bị.
+* Tự động đối soát thiết bị khi trả.
+* Phát hiện thiết bị trả thiếu hoặc trả nhầm.
+* Lưu trữ toàn bộ giao dịch trên Backend/Database.
+* Cung cấp Web Admin để quản lý hệ thống.
+* Áp dụng Edge AI trên Jetson Nano.
+* Áp dụng C cho IoT Core và Python cho các tác vụ AI/xử lý ảnh.
+
+**Lưu ý:** Việc tích hợp với thời khóa biểu và hệ thống quản lý đào tạo chưa nằm trong giai đoạn triển khai hiện tại do liên quan đến dữ liệu và quy trình quản lý đào tạo.
+
+---
+
+# Scope
+
+## In Scope
+
+### User Management
+
+* Quản lý giáo viên.
+* Đăng ký Face Embedding.
+* Nhận diện giáo viên tại Kiosk.
+* Phân quyền Teacher/Admin.
+
+### Equipment Management
+
+* Quản lý từng thiết bị vật lý.
+* Gán RFID EPC cho thiết bị.
+* Quản lý trạng thái thiết bị.
+* Theo dõi thiết bị đang được mượn.
+
+### Borrow Management
+
+* Xác thực giáo viên.
+* Kiểm tra điều kiện mượn.
+* RFID Single Scan.
+* Kiểm tra Equipment Status.
+* Tạo Borrow Transaction.
+* Cập nhật trạng thái thiết bị.
+
+### Return Management
+
+* Xác thực giáo viên.
+* RFID Single Scan.
+* Đối chiếu từng thiết bị được quét với danh sách thiết bị đang mượn.
+* Phát hiện:
+
+  * Trả đủ.
+  * Trả thiếu.
+  * Trả nhầm.
+* Cập nhật trạng thái thiết bị.
+
+### Administration
+
+* Quản lý giáo viên.
+* Quản lý thiết bị.
+* Quản lý RFID.
+* Quản lý Transaction.
+* Xem Audit Log.
+* Báo cáo thống kê.
+
+---
+
+# Out of Scope
+
+Các chức năng sau chưa nằm trong phạm vi prototype ban đầu:
+
+* Tích hợp với thời khóa biểu.
+* Tích hợp trực tiếp với hệ thống quản lý đào tạo thực tế.
+* Liveness Detection / Anti-spoofing nâng cao.
+* Offline Transaction.
+* Triển khai nhiều Kiosk quy mô lớn.
+* RFID Gate kiểm soát cửa ra/vào.
+* Hệ thống bảo mật phần cứng chuyên sâu.
+* Production deployment quy mô toàn trường.
+
+---
+
+# User / Actor
+
+| Actor                    | Vai trò                                  |
+| ------------------------ | ---------------------------------------- |
+| Teacher                  | Thực hiện mượn/trả thiết bị              |
+| Admin                    | Quản lý toàn bộ hệ thống                 |
+| Kiosk                    | Thiết bị giao tiếp trực tiếp với Teacher |
+| Backend                  | Xử lý nghiệp vụ và dữ liệu               |
+| RFID Reader              | Nhận diện thiết bị                       |
+| Face Recognition Service | Nhận diện giáo viên                      |
+
+---
+
+# Use Case
+
+## Use Case: Borrow Equipment
+
+**Actor:** Teacher
+
+### Pre-condition
+
+* Teacher đã được đăng ký trong hệ thống.
+* Face Embedding tồn tại.
+* Thiết bị đã được đăng ký RFID.
+* Backend hoạt động.
+
+### Main Flow
+
+```text
+Teacher
+   ↓
+Face Recognition
+   ↓
+Identify Teacher
+   ↓
+Select "Borrow"
+   ↓
+RFID Single Scan
+   ↓
+Identify Equipment
+   ↓
+Check Equipment Status
+   ↓
+Add Equipment to Borrow List
+   ↓
+[Scan tiếp thiết bị khác nếu cần]
+   ↓
+Display Borrow Summary
+   ↓
+Teacher Confirmation
+   ↓
+Create Transaction
+   ↓
+Update Equipment Status
+```
+
+### Post-condition
+
+```text
+Transaction = CREATED
+Equipment = BORROWED
+```
+
+Một giao dịch có thể chứa nhiều thiết bị, nhưng mỗi thiết bị được nhận diện bằng **một lần RFID Scan riêng biệt**.
+
+---
+
+## Use Case: Return Equipment
+
+**Actor:** Teacher
+
+### Pre-condition
+
+* Teacher có transaction đang mở.
+
+### Main Flow
+
+```text
+Teacher
+   ↓
+Face Recognition
+   ↓
+Select "Return"
+   ↓
+RFID Single Scan
+   ↓
+Identify Equipment
+   ↓
+Compare với danh sách đang mượn
+   ↓
+Display Result
+   ↓
+[Scan tiếp thiết bị khác nếu cần]
+   ↓
+Teacher Confirmation
+   ↓
+Update Transaction
+   ↓
+Update Equipment Status
+```
+
+Trong quá trình trả, hệ thống có thể xử lý từng thiết bị:
+
+```text
+Scanned Equipment
+       ↓
+   ┌───┴────┐
+   ↓        ↓
+  Match   Not Match
+   ↓        ↓
+Return   Wrong Equipment
+```
+
+Sau khi kết thúc quá trình quét:
+
+```text
+Borrowed Equipment
+        VS
+Scanned Equipment
+```
+
+được đối chiếu để xác định thiết bị còn thiếu.
+
+### Post-condition
+
+Thiết bị được trả chuyển về:
+
+```text
+AVAILABLE
+```
+
+hoặc trạng thái tương ứng nếu phát hiện:
+
+```text
+DAMAGED / LOST
+```
+
+---
+
+# Use Case: Equipment Enrollment
+
+**Actor:** Admin
+
+```text
+Admin
+   ↓
+Create Equipment
+   ↓
+Register EPC
+   ↓
+Enter Equipment Information
+   ↓
+Set Initial Status
+   ↓
+Save
+```
+
+Kết quả:
+
+```text
+Equipment + RFID EPC
+```
+
+được lưu vào Database.
+
+---
+
+# Use Case: Face Enrollment
+
+**Actor:** Admin
+
+```text
+Admin
+   ↓
+Select Teacher
+   ↓
+Capture / Upload Image
+   ↓
+Face Detection
+   ↓
+Quality Check
+   ↓
+Generate Face Embedding
+   ↓
+Save Embedding
+```
+
+Điều kiện cơ bản:
+
+* Ảnh phải chứa khuôn mặt hợp lệ.
+* Không có nhiều khuôn mặt ngoài dự kiến.
+* Chất lượng ảnh đạt yêu cầu.
+
+---
+
+# Functional Requirements
+
+## FR-01 — User Identification
+
+Hệ thống phải xác định Teacher ID thông qua Face Recognition.
+
+Nếu confidence thấp hoặc không xác định được người dùng, hệ thống không tạo transaction.
+
+---
+
+## FR-02 — Equipment Identification
+
+Hệ thống phải xác định thiết bị thông qua RFID EPC.
+
+Mỗi thiết bị vật lý có một EPC duy nhất trong hệ thống.
+
+Việc nhận diện thiết bị được thực hiện theo cơ chế **Single Scan**, mỗi lần quét tương ứng với một thiết bị.
+
+---
+
+## FR-03 — Equipment Status Management
+
+Hệ thống phải quản lý tối thiểu các trạng thái:
+
+```text
+AVAILABLE
+BORROWED
+DAMAGED
+MAINTENANCE
+LOST
+```
+
+---
+
+## FR-04 — Borrow Transaction
+
+Hệ thống phải tạo transaction sau khi:
+
+```text
+Authentication
++
+Equipment Validation
++
+Teacher Confirmation
+```
+
+được hoàn thành.
+
+---
+
+## FR-05 — Return Verification
+
+Hệ thống phải đối chiếu:
+
+```text
+Borrowed Equipment
+        VS
+Scanned Equipment
+```
+
+để xác định:
+
+```text
+Returned
+Missing
+Wrong Equipment
+```
+
+Do RFID được quét từng thiết bị, hệ thống cần duy trì danh sách các thiết bị đã quét trong phiên mượn/trả trước khi xác nhận giao dịch.
+
+---
+
+## FR-06 — Audit Log
+
+Các hành động quan trọng phải được lưu lại để phục vụ truy vết.
+
+Ví dụ:
+
+```text
+Face Recognition Failed
+Unknown RFID
+Equipment Status Changed
+Transaction Created
+Transaction Cancelled
+Teacher Enrolled
+```
+
+---
+
+# Non-Functional Requirements
+
+## Reliability
+
+Không ghi nhận giao dịch thành công nếu Backend chưa commit dữ liệu.
+
+## Consistency
+
+Một thiết bị không được phép đồng thời thuộc về hai Borrow Transaction đang hoạt động.
+
+## Performance
+
+Face Recognition và RFID Scan cần phản hồi đủ nhanh để phù hợp với thao tác tại Kiosk.
+
+## Scalability
+
+Thiết kế Backend/Database cần có khả năng mở rộng số lượng:
+
+* Teacher;
+* Equipment;
+* Transaction;
+* Kiosk.
+
+## Maintainability
+
+Hệ thống được chia thành các module độc lập:
+
+```text
+Face Recognition
+RFID
+Kiosk
+Backend
+Database
+Web Admin
+```
+
+---
+
+# System Architecture
+
+Hệ thống gồm ba tầng chính:
+
+### Edge Layer
+
+```text
+Camera
+RFID Reader
+Touchscreen
+Jetson Nano
+```
+
+### Backend Layer
+
+```text
+NestJS
+REST API
+Business Logic
+Authentication / Authorization
+```
+
+### Data Layer
+
+```text
+PostgreSQL
+```
+
+Web Admin giao tiếp với Backend thông qua REST API.
+
+---
+
+# Edge Kiosk Architecture
+
+## Hardware
+
+| Component       | Chức năng                |
+| --------------- | ------------------------ |
+| Jetson Nano     | Edge Computer            |
+| USB Camera      | Camera input             |
+| UHF RFID Reader | RFID scanning            |
+| RFID Tag        | Equipment identification |
+| Touchscreen     | User Interface           |
+
+RFID Reader được sử dụng theo cơ chế **quét từng thiết bị**. Thiết bị được đưa vào vùng đọc RFID, hệ thống đọc EPC và xác định thiết bị tương ứng.
+
+---
+
+# Edge Software Architecture
+
+## C — IoT Core
+
+C chịu trách nhiệm chính cho:
+
+* RFID communication.
+* UART/Serial communication.
+* Device management.
+* State Machine.
+* Kiosk control logic.
+* Hardware-level interaction.
+
+## Python — Edge AI
+
+Python chịu trách nhiệm:
+
+* OpenCV.
+* Camera processing.
+* Face Detection.
+* Face Embedding.
+* Face Recognition.
+* InsightFace hoặc model tương đương.
+
+Kiến trúc dự kiến:
+
+```text
+C IoT Core
+     ↕
+IPC / Local Communication
+     ↕
+Python Edge AI
+```
+
+C không trực tiếp thực hiện AI; Python không chịu trách nhiệm toàn bộ IoT Core.
+
+Việc phân tách giúp project thể hiện rõ hai nhóm kỹ thuật:
+
+**Embedded/IoT Programming** và **Edge AI**.
+
+---
+
+# Technology Stack
+
+| Layer              | Technology                |
+| ------------------ | ------------------------- |
+| Edge Hardware      | NVIDIA Jetson Nano        |
+| IoT Core           | C                         |
+| Edge AI            | Python                    |
+| Image Processing   | OpenCV                    |
+| Face Recognition   | InsightFace / tương đương |
+| RFID Communication | UART / USB                |
+| Kiosk UI           | Qt / PyQt                 |
+| Backend            | NestJS                    |
+| Backend Language   | TypeScript                |
+| API                | REST API                  |
+| Database           | PostgreSQL                |
+| Web Admin          | Web Application           |
+| Communication      | HTTP / HTTPS              |
+| OS                 | Linux                     |
+
+---
+
+# Backend Architecture
+
+Backend sử dụng NestJS và được chia thành các module nghiệp vụ:
+
+```text
+Auth Module
+Teacher Module
+Equipment Module
+Transaction Module
+RFID Module
+Audit Module
+```
+
+Backend chịu trách nhiệm:
+
+```text
+Request
+   ↓
+Authentication
+   ↓
+Authorization
+   ↓
+Business Logic
+   ↓
+Database Transaction
+   ↓
+Response
+```
+
+Việc kiểm tra thời khóa biểu chưa nằm trong Backend ở giai đoạn prototype hiện tại.
+
+---
+
+# Database Design
+
+## Teacher
+
+```text
+Teacher
+- teacher_id
+- employee_code
+- name
+- face_embedding
+- status
+- created_at
+```
+
+## Equipment
+
+```text
+Equipment
+- equipment_id
+- epc
+- name
+- type
+- status
+- created_at
+- updated_at
+```
+
+## Transaction
+
+```text
+Transaction
+- transaction_id
+- teacher_id
+- type
+- start_time
+- expected_return_time
+- actual_return_time
+- status
+- created_at
+```
+
+## Transaction Item
+
+```text
+TransactionItem
+- transaction_id
+- equipment_id
+- borrow_status
+- return_status
+```
+
+## Audit Log
+
+```text
+AuditLog
+- log_id
+- actor
+- action
+- target
+- timestamp
+- detail
+```
+
+**Schedule không còn là entity bắt buộc trong prototype hiện tại.**
+
+---
+
+# Equipment State Machine
+
+Trạng thái thiết bị được quản lý tập trung tại Backend.
+
+```text
+AVAILABLE
+    ↓
+BORROWED
+    ↓
+AVAILABLE
+```
+
+Các trạng thái bất thường:
+
+```text
+BORROWED → DAMAGED
+DAMAGED → MAINTENANCE
+MAINTENANCE → AVAILABLE
+
+BORROWED → LOST
+```
+
+Mọi thay đổi trạng thái quan trọng được ghi nhận trong Audit Log.
+
+---
+
+# Borrow Processing Flow
+
+```text
+[Face Recognition]
+        ↓
+   Teacher ID
+        ↓
+[RFID Single Scan]
+        ↓
+   Equipment EPC
+        ↓
+[Equipment Validation]
+        ↓
+[Add to Borrow List]
+        ↓
+[Scan Next Equipment]
+        ↓
+[Transaction Summary]
+        ↓
+[Teacher Confirmation]
+        ↓
+[Database Transaction]
+        ↓
+Equipment → BORROWED
+```
+
+Nếu giáo viên chỉ mượn một thiết bị thì quy trình kết thúc sau một lần quét.
+
+Nếu mượn nhiều thiết bị, hệ thống thực hiện nhiều lần Single Scan trước khi xác nhận transaction.
+
+---
+
+# Return Processing Flow
+
+```text
+[Face Recognition]
+        ↓
+   Teacher ID
+        ↓
+[Get Active Transaction]
+        ↓
+[RFID Single Scan]
+        ↓
+   Equipment EPC
+        ↓
+[Compare Equipment]
+        ↓
+[Add to Returned List]
+        ↓
+[Scan Next Equipment]
+        ↓
+[Compare Borrowed / Returned List]
+        ↓
+[Display Result]
+        ↓
+[Confirmation]
+        ↓
+[Database Update]
+```
+
+Kết quả cuối cùng:
+
+```text
+Borrowed Equipment
+        VS
+Returned Equipment
+```
+
+để xác định:
+
+```text
+Returned
+Missing
+Wrong Equipment
+```
+
+---
+
+# RFID Processing
+
+Hệ thống sử dụng UHF RFID để nhận diện thiết bị.
+
+Mỗi Tag có EPC duy nhất.
+
+Ví dụ:
+
+```text
+EPC-001 → Micro #1
+EPC-005 → HDMI #5
+EPC-008 → Remote #2
+```
+
+Khác với thiết kế ban đầu, prototype **không yêu cầu đọc đồng thời toàn bộ thiết bị**.
+
+Thiết bị được đưa lần lượt vào vùng đọc RFID:
+
+```text
+Đưa thiết bị vào vùng đọc
+        ↓
+RFID Reader
+        ↓
+Đọc EPC
+        ↓
+Tìm Equipment tương ứng
+        ↓
+Hiển thị kết quả
+        ↓
+Quét thiết bị tiếp theo
+```
+
+Cách tiếp cận này giúp giảm yêu cầu về vùng phủ sóng và độ tin cậy của việc đọc nhiều Tag cùng lúc, đồng thời phù hợp hơn với giới hạn phần cứng prototype.
+
+Các yếu tố cần kiểm thử:
+
+* Khoảng cách;
+* Hướng Tag;
+* Vật liệu thiết bị;
+* Kim loại;
+* Vị trí Tag;
+* Công suất Reader;
+* Thiết kế vùng quét.
+
+Prototype vẫn cần cho phép **rescan** khi thiết bị chưa được nhận diện.
+
+---
+
+# Face Recognition Processing
+
+```text
+Camera
+ ↓
+Face Detection
+ ↓
+Face Alignment
+ ↓
+Face Embedding
+ ↓
+Embedding Matching
+ ↓
+Teacher ID
+ ↓
+Confidence Check
+```
+
+Các trường hợp:
+
+| Kết quả         | Xử lý             |
+| --------------- | ----------------- |
+| Confidence cao  | Tiếp tục          |
+| Confidence thấp | Scan lại          |
+| Unknown         | Từ chối giao dịch |
+
+---
+
+# Error Handling
+
+## Face Recognition Error
+
+```text
+Unknown / Low Confidence
+→ Retry
+→ Không tạo Transaction
+```
+
+## RFID Error
+
+```text
+No Tag
+→ Scan Again
+```
+
+```text
+Unknown EPC
+→ Reject Equipment
+```
+
+```text
+Scan không thành công
+→ Hiển thị trạng thái
+→ Allow Rescan
+```
+
+## Backend Error
+
+```text
+Backend Unavailable
+→ Transaction chưa được ghi nhận
+→ Hiển thị lỗi
+```
+
+## Equipment Conflict
+
+```text
+Equipment = BORROWED
+→ Không cho tạo Borrow Transaction mới
+```
+
+---
+
+# Concurrency Control
+
+Backend phải đảm bảo trường hợp nhiều request cùng truy cập một Equipment.
+
+Ví dụ:
+
+```text
+Request A → Micro #1
+Request B → Micro #1
+```
+
+Cả hai không được cùng chuyển:
+
+```text
+AVAILABLE → BORROWED
+```
+
+Database Transaction / Locking / Constraint được sử dụng để đảm bảo tính nhất quán.
+
+---
+
+# Web Admin Architecture
+
+Web Admin cung cấp các module:
+
+```text
+Dashboard
+Teacher Management
+Equipment Management
+RFID Management
+Transaction Management
+Audit Log
+Reports
+```
+
+Admin có thể quản lý toàn bộ dữ liệu của hệ thống.
+
+---
+
+# Data Flow
+
+Luồng dữ liệu chính:
+
+```text
+Camera
+   ↓
+Python Edge AI
+   ↓
+Teacher ID
+   ↓
+C IoT Core
+   ↓
+RFID Single Scan
+   ↓
+Equipment EPC
+   ↓
+NestJS REST API
+   ↓
+Business Logic
+   ↓
+PostgreSQL
+```
+
+Web Admin sử dụng cùng Backend API:
+
+```text
+Web Admin
+    ↓
+REST API
+    ↓
+NestJS
+    ↓
+PostgreSQL
+```
+
+---
+
+# Prototype Data
+
+Trong giai đoạn đầu, dữ liệu sẽ được mock để tập trung kiểm thử kiến trúc.
+
+Dự kiến:
+
+* Khoảng 1.500–2.000 Teacher records.
+* Một tập Equipment mẫu.
+* RFID EPC tương ứng.
+* Transaction data phát sinh trong quá trình test.
+
+Việc sử dụng Mock Data giúp tách bài toán phát triển hệ thống khỏi việc tích hợp với hệ thống quản lý đào tạo thực tế.
+
+---
+
+# Security Considerations
+
+Prototype tập trung vào chức năng chính nhưng vẫn đặt ra các yêu cầu bảo mật cơ bản:
+
+* Authentication cho Admin.
+* Authorization theo Role.
+* Không cho Teacher truy cập dữ liệu quản trị.
+* Không cho phép tạo transaction với Equipment không hợp lệ.
+* Không lưu ảnh camera liên tục lên Backend.
+* Face Embedding được quản lý như dữ liệu nhạy cảm của hệ thống.
+* API cần được xác thực và kiểm soát quyền truy cập.
+
+Các cơ chế bảo mật nâng cao sẽ được xem xét ở giai đoạn production.
+
+---
+
+# Các điểm rủi ro kỹ thuật
+
+## Face Recognition
+
+### Rủi ro
+
+* Sai nhận diện;
+* Ánh sáng;
+* Góc mặt;
+* Chất lượng camera.
+
+### Giải pháp prototype
+
+* Confidence Threshold;
+* Retry;
+* Unknown Handling.
+
+## RFID
+
+### Rủi ro
+
+* Không đọc được Tag;
+* Ảnh hưởng của kim loại;
+* Tag đặt sai vị trí;
+* Khoảng cách hoặc góc đọc không phù hợp.
+
+### Giải pháp
+
+* Controlled Scan Area;
+* Kiểm thử nhiều loại Tag;
+* Hiển thị EPC sau mỗi lần quét;
+* Cho phép Rescan;
+* Quét từng thiết bị thay vì yêu cầu Bulk Scan.
+
+## Network
+
+### Rủi ro
+
+* Kiosk mất kết nối Backend.
+
+### Giải pháp prototype
+
+* Không xác nhận giao dịch nếu Backend chưa commit.
+* Offline Mode chưa nằm trong phạm vi ban đầu.
+
+## Concurrency
+
+### Rủi ro
+
+* Hai request cùng mượn một thiết bị.
+
+### Giải pháp
+
+* Database Transaction;
+* Locking / Constraint;
+* Kiểm tra Equipment Status tại thời điểm commit.
+
+---
+
+# Các hạn chế của prototype
+
+### Face Recognition
+
+Chưa triển khai:
+
+* Liveness Detection;
+* Anti-spoofing nâng cao.
+
+### RFID
+
+Không đảm bảo khả năng đọc trong mọi môi trường.
+
+Prototype sử dụng **Single Scan với vùng quét được kiểm soát**, thay vì yêu cầu hệ thống phải đọc đồng thời toàn bộ thiết bị.
+
+### Schedule
+
+Chưa triển khai kiểm tra thời khóa biểu trong prototype hiện tại.
+
+Chưa kết nối với hệ thống quản lý đào tạo thực tế.
+
+### Network
+
+Chưa hỗ trợ Offline Transaction.
+
+### Hardware
+
+Chỉ triển khai một Kiosk trong prototype.
+
+### Scale
+
+Chưa tối ưu cho quy mô nhiều Kiosk trên toàn trường.
+
+---
+
+
+# Kết quả kỳ vọng
+
+Prototype hoàn thiện cần chứng minh được một hệ thống CNTT tích hợp nhiều thành phần:
+
+```text
+                 EDGE KIOSK
+        ┌─────────────────────────┐
+        │ Camera → Edge AI        │
+        │ RFID → IoT Core         │
+        │ Touchscreen → UI        │
+        └────────────┬────────────┘
+                     │
+                   REST API
+                     │
+                     ▼
+        ┌─────────────────────────┐
+        │       NestJS Backend    │
+        │                         │
+        │ Auth / Business Logic   │
+        │ Transaction / Equipment │
+        └────────────┬────────────┘
+                     │
+                     ▼
+        ┌─────────────────────────┐
+        │       PostgreSQL        │
+        └─────────────────────────┘
+                     ▲
+                     │
+                  REST API
+                     │
+        ┌─────────────────────────┐
+        │       Web Admin         │
+        └─────────────────────────┘
+```
+
+Hệ thống cuối cùng hướng tới một quy trình:
+
+> **Identify → Scan → Validate → Confirm → Transaction → Update**
+
+Trong đó:
+
+* **C**: IoT Core và giao tiếp phần cứng.
+* **Python**: Edge AI và xử lý ảnh.
+* **RFID**: Equipment Identification.
+* **NestJS**: Backend và Business Logic.
+* **PostgreSQL**: Data Management.
+* **Web Admin**: System Management.
+
+Như vậy, project không chỉ là một bài toán RFID hoặc Face Recognition đơn lẻ mà là một **hệ thống CNTT tích hợp Embedded/IoT, Edge AI, Backend, Database và Web Application**, được xây dựng xoay quanh một bài toán nghiệp vụ cụ thể là quản lý mượn/trả thiết bị.

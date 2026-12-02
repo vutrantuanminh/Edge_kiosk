@@ -1,0 +1,2552 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Portal — Quản Trị Hệ Thống Kiosk Mượn Trả Thiết Bị</title>
+  <style>
+    :root {
+      --bg-primary: #0b1120;
+      --bg-secondary: #172236;
+      --bg-card: #172236;
+      --bg-input: #0b1120;
+      --border-color: #2e3e56;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-blue: #38bdf8;
+      --accent-blue-hover: #0284c7;
+      --accent-green: #10b981;
+      --accent-green-hover: #059669;
+      --accent-red: #ef4444;
+      --accent-yellow: #f59e0b;
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-main);
+      padding: 24px;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 20px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border-color);
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .logo-area h1 {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--accent-blue);
+      letter-spacing: -0.5px;
+    }
+
+    .logo-area p {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .config-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-secondary);
+      padding: 8px 14px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border-color);
+    }
+
+    .config-box label {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .config-box input {
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      width: 210px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: #450a0a;
+      color: #f87171;
+      border: 1px solid #7f1d1d;
+    }
+
+    .status-badge.connected {
+      background: #064e3b;
+      color: #34d399;
+      border-color: #059669;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      padding: 12px 22px;
+      border-radius: var(--radius);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-main);
+      background: #23334d;
+    }
+
+    .tab-btn.active {
+      background: var(--accent-blue);
+      color: #04101f;
+      border-color: var(--accent-blue);
+    }
+
+    /* Tab Contents */
+    .tab-content {
+      display: none;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Layout Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 960px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Cards */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    .card-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .badge-count {
+      font-size: 12px;
+      background: var(--bg-input);
+      color: var(--accent-blue);
+      padding: 3px 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+    }
+
+    /* Form Styles */
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus,
+    .form-group textarea:focus {
+      border-color: var(--accent-blue);
+    }
+
+    .form-group textarea {
+      resize: vertical;
+      min-height: 70px;
+    }
+
+    .quick-tags {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tag-chip {
+      font-size: 11px;
+      background: var(--bg-input);
+      color: var(--text-muted);
+      padding: 3px 8px;
+      border-radius: 4px;
+      border: 1px solid var(--border-color);
+      cursor: pointer;
+    }
+
+    .tag-chip:hover {
+      color: var(--accent-blue);
+      border-color: var(--accent-blue);
+    }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: var(--accent-blue);
+      color: #04101f;
+    }
+    .btn-primary:hover {
+      background: var(--accent-blue-hover);
+    }
+
+    .btn-success {
+      background: var(--accent-green);
+      color: #ffffff;
+    }
+    .btn-success:hover {
+      background: var(--accent-green-hover);
+    }
+
+    .btn-warning {
+      background: var(--accent-yellow);
+      color: #0f172a;
+    }
+
+    .btn-secondary {
+      background: #29384f;
+      color: var(--text-main);
+      width: auto;
+      padding: 7px 14px;
+      font-size: 13px;
+    }
+    .btn-secondary:hover {
+      background: #384a66;
+    }
+
+    /* Table Styles */
+    .table-responsive {
+      overflow-x: auto;
+      margin-top: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      background: #111a2a;
+      color: var(--text-muted);
+      font-weight: 600;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    td {
+      padding: 12px;
+      border-bottom: 1px solid #1f2c42;
+      color: var(--text-main);
+      vertical-align: middle;
+    }
+
+    tr:hover td {
+      background: #1e2c44;
+    }
+
+    .status-pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      text-transform: uppercase;
+    }
+
+    .pill-available {
+      background: #064e3b;
+      color: #34d399;
+    }
+    .pill-borrowed {
+      background: #451a03;
+      color: #fbbf24;
+    }
+    .pill-active {
+      background: #064e3b;
+      color: #34d399;
+    }
+    .pill-inactive {
+      background: #450a0a;
+      color: #f87171;
+    }
+    .pill-emb-yes {
+      background: #064e3b;
+      color: #34d399;
+      border: 1px solid #059669;
+    }
+    .pill-emb-no {
+      background: #451a03;
+      color: #fbbf24;
+      border: 1px solid #d97706;
+    }
+
+    .avatar-mini {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid var(--accent-blue);
+      cursor: pointer;
+      vertical-align: middle;
+      background: #172033;
+    }
+
+    .avatar-placeholder {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: #243044;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      color: var(--text-muted);
+      border: 1px solid var(--border-color);
+      vertical-align: middle;
+    }
+
+    .btn-sm {
+      padding: 4px 8px;
+      font-size: 11px;
+      border-radius: 4px;
+      cursor: pointer;
+      border: 1px solid var(--border-color);
+      transition: all 0.2s ease;
+    }
+
+    .btn-toggle {
+      background: #1e3a5f;
+      color: #38bdf8;
+    }
+    .btn-toggle:hover {
+      background: #2563eb;
+      color: #fff;
+    }
+
+    .btn-delete {
+      background: #450a0a;
+      color: #f87171;
+      margin-left: 4px;
+    }
+    .btn-delete:hover {
+      background: #b91c1c;
+      color: #fff;
+    }
+
+    .code-tag {
+      font-family: monospace;
+      font-weight: 600;
+      background: var(--bg-input);
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border-color);
+      color: #38bdf8;
+    }
+
+    /* Modal Styles */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(11, 17, 32, 0.85);
+      backdrop-filter: blur(5px);
+      z-index: 1000;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .modal-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 600px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+      overflow: hidden;
+      animation: slideUp 0.25s ease;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .modal-header {
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #131c2d;
+    }
+
+    .modal-header h3 {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--accent-blue);
+    }
+
+    .modal-close {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 20px;
+      cursor: pointer;
+      line-height: 1;
+      padding: 4px;
+    }
+    .modal-close:hover {
+      color: var(--text-main);
+    }
+
+    /* Modal Stepper */
+    .modal-stepper {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 24px;
+      background: #0f172a;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .step-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #243044;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .step-item.active {
+      color: var(--accent-blue);
+    }
+    .step-item.active .step-num {
+      background: var(--accent-blue);
+      color: #04101f;
+      font-weight: 700;
+    }
+
+    .step-item.completed {
+      color: var(--accent-green);
+    }
+    .step-item.completed .step-num {
+      background: var(--accent-green);
+      color: #fff;
+    }
+
+    .step-line {
+      flex: 1;
+      height: 2px;
+      background: #243044;
+      margin: 0 10px;
+    }
+
+    .modal-step-body {
+      padding: 24px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 20px;
+      justify-content: flex-end;
+    }
+    .modal-actions .btn {
+      width: auto;
+      padding: 10px 20px;
+    }
+
+    /* Biometric Camera View */
+    .camera-box-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .camera-view-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 480px;
+      height: 360px;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #334155;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .camera-view-wrapper video,
+    .camera-view-wrapper img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #0f172a;
+    }
+
+    .photo-upload-dropzone {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      padding: 24px;
+      text-align: center;
+      background: #f8fafc;
+      color: #1e293b;
+      border: 2px dashed #94a3b8;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: border-color 0.2s, background-color 0.2s;
+    }
+
+    .photo-upload-dropzone:hover,
+    .photo-upload-dropzone.dragover {
+      background: #eff6ff;
+      border-color: #2563eb;
+    }
+
+    /* Biometric HUD Overlay */
+    .face-guide-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .hud-oval-guide {
+      width: 190px;
+      height: 250px;
+      border: 2px dashed rgba(56, 189, 248, 0.7);
+      border-radius: 50%;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.25);
+    }
+
+    .hud-bracket {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      border-color: #38bdf8;
+      border-style: solid;
+    }
+    .hud-bracket.top-left { top: 16px; left: 16px; border-width: 3px 0 0 3px; }
+    .hud-bracket.top-right { top: 16px; right: 16px; border-width: 3px 3px 0 0; }
+    .hud-bracket.bottom-left { bottom: 16px; left: 16px; border-width: 0 0 3px 3px; }
+    .hud-bracket.bottom-right { bottom: 16px; right: 16px; border-width: 0 3px 3px 0; }
+
+    .hud-text {
+      position: absolute;
+      bottom: 12px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #38bdf8;
+      letter-spacing: 1px;
+      background: rgba(15, 23, 42, 0.85);
+      padding: 3px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    .camera-status-text {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 10px;
+      text-align: center;
+      min-height: 20px;
+    }
+
+    .camera-fallback-bar {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Toast Notification */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      display: none;
+      z-index: 2000;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      animation: slideIn 0.3s ease;
+    }
+
+    @keyframes slideIn {
+      from { transform: translateX(50px); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    .toast-success {
+      background: #059669;
+      color: #ffffff;
+    }
+
+    .toast-error {
+      background: #dc2626;
+      color: #ffffff;
+    }
+
+    /* RFID Scan Zone & Animations */
+    .rfid-scanner-zone {
+      background: radial-gradient(circle at center, #0f2744 0%, #0a1120 75%);
+      border: 2px dashed rgba(56, 189, 248, 0.4);
+      border-radius: 12px;
+      padding: 24px 20px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .rfid-radar-wrapper {
+      position: relative;
+      width: 100px;
+      height: 100px;
+      margin: 0 auto 14px auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .rfid-radar-ring {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: 2px solid rgba(56, 189, 248, 0.6);
+      animation: rfidPulse 2.2s infinite cubic-bezier(0.215, 0.61, 0.355, 1);
+    }
+
+    .rfid-radar-ring:nth-child(2) {
+      animation-delay: 0.7s;
+    }
+
+    .rfid-radar-ring:nth-child(3) {
+      animation-delay: 1.4s;
+    }
+
+    @keyframes rfidPulse {
+      0% {
+        transform: scale(0.3);
+        opacity: 0.9;
+      }
+      80% {
+        transform: scale(1.3);
+        opacity: 0;
+      }
+      100% {
+        transform: scale(1.4);
+        opacity: 0;
+      }
+    }
+
+    .rfid-center-icon {
+      font-size: 38px;
+      z-index: 2;
+      animation: rfidFloat 2s ease-in-out infinite;
+      user-select: none;
+    }
+
+    @keyframes rfidFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+
+    .rfid-detected-card {
+      background: #062b1e;
+      border: 1px solid #10b981;
+      border-radius: 8px;
+      padding: 14px 18px;
+      margin-top: 14px;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 0 15px rgba(16, 185, 129, 0.2);
+      animation: slideIn 0.25s ease;
+    }
+
+    .rfid-detected-card.error {
+      background: #2e0d13;
+      border-color: #ef4444;
+      box-shadow: 0 0 15px rgba(239, 68, 68, 0.2);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <!-- Header -->
+    <header>
+      <div class="logo-area">
+        <h1>⚙️ Quản Trị Hệ Thống Kiosk</h1>
+        <p>Quản lý Giáo viên, Thiết bị & Lịch sử Mượn/Trả — Đồng bộ trực tiếp PostgreSQL</p>
+      </div>
+
+      <div class="config-box">
+        <label for="backendUrl">Backend URL:</label>
+        <input type="text" id="backendUrl" value="http://localhost:3000/api">
+        <div id="connStatus" class="status-badge">
+          <span class="status-dot"></span>
+          <span id="connText">Kiểm tra...</span>
+        </div>
+        <button class="btn btn-secondary" onclick="checkHealth()">Kiểm tra</button>
+      </div>
+    </header>
+
+    <!-- Tabs Navigation -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('teachers')">
+        👨‍🏫 Quản Lý Giáo Viên
+      </button>
+      <button class="tab-btn" onclick="switchTab('equipments')">
+        🏷️ Quản Lý Thiết Bị
+      </button>
+      <button class="tab-btn" onclick="switchTab('transactions')">
+        📋 Lịch Sử Giao Dịch
+      </button>
+    </div>
+
+    <!-- TAB 1: TEACHERS -->
+    <div id="tab-teachers" class="tab-content active">
+      <div class="card">
+        <div class="card-title">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <span>👨‍🏫 Danh Sách Giảng Viên (PostgreSQL Database)</span>
+            <span class="badge-count" id="countTeachers">0 người</span>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <input type="text" id="teacherSearchInput" placeholder="🔍 Tìm tên, mã GV, đơn vị..." style="padding: 7px 12px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 13px; width: 220px;" oninput="filterTeachers()">
+            <button class="btn btn-secondary" onclick="loadTeachers()">🔄 Làm Mới</button>
+            <!-- NÚT ẤN THÊM GIẢNG VIÊN VÀ MỞ QUY TRÌNH QUÉT MẶT -->
+            <button class="btn btn-primary" style="width: auto; padding: 7px 16px; font-weight: 700;" onclick="openEnrollModal()">
+              ➕ Thêm Giảng Viên Mới (Quét Mặt)
+            </button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 120px;">Mã GV</th>
+                <th>Họ và Tên</th>
+                <th>Đơn Vị / Khoa</th>
+                <th style="width: 130px;">Vai Trò</th>
+                <th style="min-width: 220px;">Tình Trạng Mượn Thiết Bị</th>
+                <th style="width: 90px; text-align: center;">Hành Động</th>
+              </tr>
+            </thead>
+            <tbody id="teacherTableBody">
+              <tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Đang tải dữ liệu...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: EQUIPMENTS -->
+    <div id="tab-equipments" class="tab-content">
+      <div class="card">
+        <div class="card-title">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <span>🏷️ Quản Lý Thiết Bị & Gán Thẻ RFID (PostgreSQL)</span>
+            <span class="badge-count" id="countEquipments">0 món</span>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <input type="text" id="equipmentSearchInput" placeholder="🔍 Tìm tên, mã EPC, phòng..." style="padding: 7px 12px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 13px; width: 220px;" oninput="filterEquipments()">
+            <select id="filterEquipmentHall" onchange="filterEquipments()" style="padding: 7px 12px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 13px;">
+              <option value="">🏢 Tất cả Giảng Đường</option>
+            </select>
+            <button class="btn btn-secondary" onclick="loadEquipments()">🔄 Làm Mới</button>
+            <button class="btn btn-primary" style="width: auto; padding: 7px 16px; font-weight: 700;" onclick="openEnrollEquipmentModal()">
+              ➕ Thêm Thiết Bị Mới (Quét Thẻ RFID)
+            </button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 150px;">Mã Thẻ EPC / RFID</th>
+                <th>Tên Thiết Bị</th>
+                <th style="width: 120px;">Loại</th>
+                <th style="width: 140px;">Giảng Đường</th>
+                <th style="width: 140px;">Phòng / Vị Trí</th>
+                <th style="width: 110px;">Trạng Thái</th>
+                <th style="width: 90px; text-align: center;">Hành Động</th>
+              </tr>
+            </thead>
+            <tbody id="equipmentTableBody">
+              <tr><td colspan="7" style="text-align: center; color: var(--text-muted);">Đang tải dữ liệu...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: TRANSACTIONS (LỊCH SỬ GIAO DỊCH) -->
+    <div id="tab-transactions" class="tab-content">
+      <div class="card">
+        <div class="card-title">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span>📋 Lịch Sử Mượn & Trả Thiết Bị (Kiosk Transactions)</span>
+            <span class="badge-count" id="countTransactions">0 giao dịch</span>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <input type="text" id="transactionSearchInput" placeholder="🔍 Tìm mã GD, giáo viên, thiết bị..." style="padding: 6px 10px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 12px; width: 190px;" oninput="filterTransactions()">
+            <select id="filterTransactionStatus" onchange="filterTransactions()" style="padding: 6px 10px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 12px;">
+              <option value="">📌 Tất cả trạng thái</option>
+              <option value="active">🔴 Đang mượn (ACTIVE)</option>
+              <option value="completed">🟢 Đã hoàn tất (COMPLETED)</option>
+              <option value="cancelled">⚪ Đã hủy (CANCELLED)</option>
+            </select>
+            <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); cursor: pointer; user-select: none; background: #131c2d; padding: 4px 8px; border-radius: 5px; border: 1px solid #1f2c42;">
+              <input type="checkbox" id="autoRefreshTxCheckbox" onchange="toggleAutoRefreshTx(this.checked)">
+              <span id="autoRefreshLabel">⚡ Live reload (5s)</span>
+            </label>
+            <button class="btn btn-secondary" style="width: auto; padding: 6px 12px;" onclick="loadTransactions()">🔄 Làm mới</button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 105px;">Mã GD</th>
+                <th>Giáo Viên</th>
+                <th style="width: 90px;">Loại</th>
+                <th style="width: 130px;">Giảng Đường</th>
+                <th style="width: 140px;">Thời Gian</th>
+                <th style="width: 125px;">Trạng Thái</th>
+                <th style="min-width: 250px;">Chi Tiết Thiết Bị Đối Soát</th>
+                <th style="width: 95px; text-align: center;">Hành Động</th>
+              </tr>
+            </thead>
+            <tbody id="transactionTableBody">
+              <tr><td colspan="8" style="text-align: center; color: var(--text-muted);">Đang tải dữ liệu giao dịch...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- MODAL ĐĂNG KÝ GIẢNG VIÊN VÀ QUÉT KHUÔN MẶT BẮT BUỘC -->
+  <!-- ============================================================== -->
+  <div id="modalEnrollTeacher" class="modal-overlay" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>➕ Thêm Giảng Viên Mới</h3>
+        <button class="modal-close" onclick="closeEnrollModal()">✕</button>
+      </div>
+
+      <!-- Stepper tiến trình -->
+      <div class="modal-stepper">
+        <div class="step-item active" id="stepIndicator1">
+          <span class="step-num">1</span>
+          <span class="step-title">Thông Tin Cá Nhân</span>
+        </div>
+        <div class="step-line"></div>
+        <div class="step-item" id="stepIndicator2">
+          <span class="step-num">2</span>
+          <span class="step-title">Ảnh Thẻ Khuôn Mặt</span>
+        </div>
+        <div class="step-line"></div>
+        <div class="step-item" id="stepIndicator3">
+          <span class="step-num">3</span>
+          <span class="step-title">Hoàn Thành</span>
+        </div>
+      </div>
+
+      <!-- BƯỚC 1: ĐIỀN THÔNG TIN CÁ NHÂN -->
+      <div id="enrollStep1" class="modal-step-body">
+        <div class="form-group">
+          <label for="enrollCode">Mã Cán Bộ / Giảng Viên (*)</label>
+          <input type="text" id="enrollCode" placeholder="VD: GV008, GV009..." required maxlength="20" style="text-transform: uppercase;">
+        </div>
+
+        <div class="form-group">
+          <label for="enrollName">Họ và Tên Giảng Viên (*)</label>
+          <input type="text" id="enrollName" placeholder="VD: Nguyễn Văn Nam" required maxlength="100">
+        </div>
+
+        <div class="form-group">
+          <label for="enrollDept">Thuộc Đơn Vị / Khoa / Viện (*)</label>
+          <input type="text" id="enrollDept" placeholder="VD: Khoa Công Nghệ Thông Tin..." required maxlength="100">
+          <div class="quick-tags">
+            <span class="tag-chip" onclick="setEnrollDept('Khoa Công nghệ Thông tin')">Khoa CNTT</span>
+            <span class="tag-chip" onclick="setEnrollDept('Điện tử Viễn thông')">Điện tử VT</span>
+            <span class="tag-chip" onclick="setEnrollDept('Khoa Cơ khí')">Khoa Cơ khí</span>
+            <span class="tag-chip" onclick="setEnrollDept('Khoa học Cơ bản')">KHCB</span>
+            <span class="tag-chip" onclick="setEnrollDept('Khoa Ngoại ngữ')">Ngoại ngữ</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="enrollRole">Vai Trò</label>
+          <select id="enrollRole">
+            <option value="teacher">Giảng viên (teacher)</option>
+            <option value="admin">Quản trị viên (admin)</option>
+          </select>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeEnrollModal()">Hủy Bỏ</button>
+          <button type="button" class="btn btn-primary" onclick="goToEnrollStep2()">
+            Tiếp Tục: Chọn Ảnh Thẻ ➔
+          </button>
+        </div>
+      </div>
+
+      <!-- BƯỚC 2: CHỌN ẢNH THẺ (MẶC ĐỊNH) HOẶC QUÉT CAMERA -->
+      <div id="enrollStep2" class="modal-step-body" style="display: none;">
+        <div class="camera-box-container">
+          <!-- Khung chọn ảnh thẻ / Camera -->
+          <div class="camera-view-wrapper" id="cameraViewWrapper">
+            <div class="photo-upload-dropzone" id="photoUploadDropzone" onclick="document.getElementById('fileImageInput').click()">
+              <div style="font-size: 40px; line-height: 1;">🪪</div>
+              <div style="font-size: 15px; font-weight: 600;">Chọn Ảnh Thẻ Giảng Viên</div>
+              <div style="font-size: 12px; color: #64748b; max-width: 320px;">
+                Nhấn để chọn ảnh (JPG, PNG, WEBP) hoặc kéo thả ảnh chân dung rõ mặt vào đây. Hệ thống sẽ tự động trích xuất khuôn mặt.
+              </div>
+              <span class="btn-sm btn-primary" style="margin-top: 4px; pointer-events: none;">📁 Chọn Tệp Ảnh Từ Máy Tính</span>
+            </div>
+            <video id="webcamVideo" autoplay playsinline muted style="display: none;"></video>
+            <div class="face-guide-overlay" id="faceGuideOverlay" style="display: none;">
+              <div class="hud-bracket top-left"></div>
+              <div class="hud-bracket top-right"></div>
+              <div class="hud-bracket bottom-left"></div>
+              <div class="hud-bracket bottom-right"></div>
+              <div class="hud-oval-guide"></div>
+              <span class="hud-text">CĂN CHỈNH KHUÔN MẶT VÀO KHUNG</span>
+            </div>
+            <!-- Canvas chụp & Preview ảnh đã chọn -->
+            <canvas id="snapshotCanvas" style="display: none;"></canvas>
+            <img id="snapshotPreview" style="display: none;" alt="Ảnh xem trước">
+          </div>
+
+          <!-- Thông báo trạng thái -->
+          <div id="cameraStatusText" class="camera-status-text">
+            Chọn ảnh thẻ hoặc ảnh chân dung rõ 1 khuôn mặt của giảng viên.
+          </div>
+
+          <!-- Thanh công cụ đổi ảnh / chuyển sang Camera -->
+          <div class="camera-fallback-bar">
+            <input type="file" id="fileImageInput" accept="image/*" style="display: none;" onchange="handleFileSelect(event)">
+            <button type="button" class="btn-sm btn-secondary" onclick="document.getElementById('fileImageInput').click()">
+              📁 Chọn Ảnh Khác
+            </button>
+            <button type="button" class="btn-sm btn-secondary" id="btnSwitchPhotoMode" onclick="toggleEnrollPhotoMode()">
+              📷 Hoặc dùng Camera trực tiếp
+            </button>
+          </div>
+        </div>
+
+        <div class="modal-actions" style="margin-top: 16px;">
+          <button type="button" class="btn btn-secondary" onclick="goToEnrollStep1()">
+            ⬅ Quay Lại Sửa Thông Tin
+          </button>
+          <button type="button" class="btn btn-warning" id="btnRetakePhoto" style="display: none;" onclick="retakePhoto()">
+            🔄 Chọn Lại
+          </button>
+          <button type="button" class="btn btn-success" id="btnCaptureAndSave" onclick="captureAndEnroll()">
+            💾 Phân Tích & Lưu Giảng Viên
+          </button>
+        </div>
+      </div>
+
+      <!-- BƯỚC 3: HOÀN THÀNH VÀ ĐỒNG BỘ POSTGRESQL -->
+      <div id="enrollStep3" class="modal-step-body" style="display: none; text-align: center; padding: 28px 12px;">
+        <div style="font-size: 54px; margin-bottom: 12px;">🎉</div>
+        <h3 style="color: var(--accent-green); font-size: 20px; margin-bottom: 10px;">ĐĂNG KÝ GIẢNG VIÊN THÀNH CÔNG!</h3>
+        <p id="enrollSuccessDetail" style="color: var(--text-muted); font-size: 14px; margin-bottom: 22px; line-height: 1.6;"></p>
+        <div style="display: flex; gap: 12px; justify-content: center;">
+          <button type="button" class="btn btn-primary" onclick="closeEnrollModal()" style="width: auto; padding: 10px 24px;">
+            Đóng & Xem Danh Sách
+          </button>
+          <button type="button" class="btn btn-secondary" onclick="resetEnrollForm()" style="width: auto; padding: 10px 24px;">
+            ➕ Thêm Giảng Viên Khác
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- MODAL ĐĂNG KÝ THIẾT BỊ MỚI & QUÉT THẺ RFID BẮT BUỘC -->
+  <!-- ============================================================== -->
+  <div id="modalEnrollEquipment" class="modal-overlay" style="display: none;">
+    <div class="modal-card" style="max-width: 580px;">
+      <div class="modal-header">
+        <h3>🏷️ Thêm Thiết Bị Mới & Quét Thẻ RFID</h3>
+        <button class="modal-close" onclick="closeEnrollEquipmentModal()">✕</button>
+      </div>
+
+      <!-- Stepper tiến trình -->
+      <div class="modal-stepper">
+        <div class="step-item active" id="eqStepIndicator1">
+          <span class="step-num">1</span>
+          <span class="step-title">Thông Tin Thiết Bị</span>
+        </div>
+        <div class="step-line"></div>
+        <div class="step-item" id="eqStepIndicator2">
+          <span class="step-num">2</span>
+          <span class="step-title">Quét Thẻ RFID</span>
+        </div>
+        <div class="step-line"></div>
+        <div class="step-item" id="eqStepIndicator3">
+          <span class="step-num">3</span>
+          <span class="step-title">Hoàn Tất</span>
+        </div>
+      </div>
+
+      <!-- BƯỚC 1: ĐIỀN THÔNG TIN THIẾT BỊ & PHẠM VI SỬ DỤNG -->
+      <div id="eqEnrollStep1" class="modal-step-body">
+        <div class="form-group">
+          <label for="eqEnrollName">Tên Thiết Bị (*)</label>
+          <input type="text" id="eqEnrollName" placeholder="VD: Micro Không Dây Shure P101, Điều Khiển Điều Hòa..." required maxlength="100">
+        </div>
+
+        <div class="form-group">
+          <label for="eqEnrollType">Loại Thiết Bị (*)</label>
+          <input type="text" id="eqEnrollType" placeholder="Microphone, Remote, HDMI Cable, Adapter..." required maxlength="50">
+          <div class="quick-tags">
+            <span class="tag-chip" onclick="setEqModalType('Microphone')">🎤 Microphone</span>
+            <span class="tag-chip" onclick="setEqModalType('Remote')">🕹️ Remote</span>
+            <span class="tag-chip" onclick="setEqModalType('HDMI Cable')">🔌 Cáp HDMI</span>
+            <span class="tag-chip" onclick="setEqModalType('Adapter')">🔀 Adapter</span>
+            <span class="tag-chip" onclick="setEqModalType('Pointer')">🔦 Bút Trình Chiếu</span>
+            <span class="tag-chip" onclick="setEqModalType('Khác')">📦 Khác</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="eqEnrollHall">Giảng Đường Trực Thuộc (*)</label>
+          <select id="eqEnrollHall" required>
+            <option value="">-- Chọn Giảng Đường --</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Phạm Vi Sử Dụng & Vị Trí (*)</label>
+          <div style="display: flex; gap: 16px; margin-top: 6px; margin-bottom: 8px;">
+            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px;">
+              <input type="radio" name="eqScopeRadio" id="eqScopeRoomRadio" value="room" checked onchange="handleEqScopeChange()">
+              <span>📍 Theo phòng cụ thể (Micro, Cáp...)</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px;">
+              <input type="radio" name="eqScopeRadio" id="eqScopeBuildingRadio" value="building" onchange="handleEqScopeChange()">
+              <span>🏢 Chung cả tòa / Giảng đường (Remote...)</span>
+            </label>
+          </div>
+
+          <div id="eqRoomContainer">
+            <input type="text" id="eqEnrollRoom" placeholder="Số phòng (VD: 101, 102, 201, 202, 301...)" maxlength="50">
+            <div class="quick-tags" style="margin-top: 6px;">
+              <span class="tag-chip" onclick="setEqModalRoom('101')">P101</span>
+              <span class="tag-chip" onclick="setEqModalRoom('102')">P102</span>
+              <span class="tag-chip" onclick="setEqModalRoom('201')">P201</span>
+              <span class="tag-chip" onclick="setEqModalRoom('202')">P202</span>
+              <span class="tag-chip" onclick="setEqModalRoom('301')">P301</span>
+              <span class="tag-chip" onclick="setEqModalRoom('302')">P302</span>
+            </div>
+          </div>
+          <div id="eqBuildingHint" style="display: none; font-size: 12px; color: var(--accent-blue); padding: 8px 12px; background: #0f2744; border-radius: 6px; border: 1px solid #1e3a5f;">
+            💡 Thiết bị này dùng chung cho toàn bộ tòa nhà / giảng đường đã chọn (không cố định vào phòng riêng lẻ).
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="eqEnrollNotes">Ghi Chú Thêm (Tùy chọn)</label>
+          <input type="text" id="eqEnrollNotes" placeholder="VD: Pin sạc AA, cổng Type-C sang HDMI..." maxlength="200">
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeEnrollEquipmentModal()">Hủy Bỏ</button>
+          <button type="button" class="btn btn-primary" onclick="goToEqEnrollStep2()">
+            Tiếp Tục: Quét Thẻ RFID ➔
+          </button>
+        </div>
+      </div>
+
+      <!-- BƯỚC 2: QUÉT THẺ RFID BẮT BUỘC -->
+      <div id="eqEnrollStep2" class="modal-step-body" style="display: none;">
+        <!-- Tóm tắt thiết bị -->
+        <div style="background: #111a2e; border: 1px solid #1e293b; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+          <div>
+            <span style="color: var(--text-muted);">Thiết bị:</span>
+            <strong id="rfidSumName" style="color: #fff; margin-left: 4px;">--</strong>
+          </div>
+          <div>
+            <span style="color: var(--text-muted);">Loại:</span>
+            <span id="rfidSumType" style="color: var(--accent-blue); font-weight: 600; margin-left: 4px;">--</span>
+          </div>
+          <div>
+            <span style="color: var(--text-muted);">Vị trí:</span>
+            <span id="rfidSumLocation" style="color: #38bdf8; font-weight: 600; margin-left: 4px;">--</span>
+          </div>
+        </div>
+
+        <!-- Radar Quét RFID -->
+        <div class="rfid-scanner-zone">
+          <div class="rfid-radar-wrapper">
+            <div class="rfid-radar-ring"></div>
+            <div class="rfid-radar-ring"></div>
+            <div class="rfid-radar-ring"></div>
+            <div class="rfid-center-icon">📡</div>
+          </div>
+          <div style="font-weight: 700; font-size: 15px; color: #38bdf8; margin-bottom: 4px;" id="rfidStatusTitle">
+            ĐANG CHỜ QUÉT THẺ RFID...
+          </div>
+          <p style="font-size: 12px; color: var(--text-muted); margin: 0 auto; max-width: 440px; line-height: 1.5;" id="rfidStatusSubtitle">
+            Hãy đưa thẻ RFID / Tem nhãn UHF của thiết bị vào đầu đọc USB, hoặc bấm Quét Phần Cứng PN532.
+          </p>
+
+          <!-- Input nhận tín hiệu máy quét USB / Súng quét RFID (tự động gõ phím + enter) -->
+          <div style="margin-top: 14px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
+            <input type="text" id="eqRfidLiveInput" placeholder="Quẹt thẻ hoặc nhập mã EPC..." 
+                   style="max-width: 320px; text-align: center; font-family: monospace; font-size: 14px; letter-spacing: 1px; text-transform: uppercase;"
+                   onkeydown="handleRfidInputKey(event)">
+            <button type="button" class="btn btn-secondary" onclick="checkAndApplyManualRfid()" style="width: auto; padding: 6px 14px; font-size: 13px;">
+              🔍 Kiểm Tra Mã
+            </button>
+          </div>
+
+          <!-- Các nút kích hoạt quét nhanh -->
+          <div style="margin-top: 12px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+            <button type="button" class="btn-sm btn-secondary" id="btnPn532Scan" onclick="scanFromPn532Hardware()" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;">
+              ⚡ Quét Module PN532 (I2C)
+            </button>
+            <button type="button" class="btn-sm btn-secondary" onclick="simulateDemoTag()" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; color: #a78bfa; border-color: rgba(167, 139, 250, 0.4);">
+              🧪 Quét Thẻ Mẫu (Demo)
+            </button>
+          </div>
+        </div>
+
+        <!-- Thẻ RFID đã phát hiện (Hiển thị khi quét thành công hoặc trùng) -->
+        <div id="rfidScanResultBox" style="display: none;"></div>
+
+        <div class="modal-actions" style="margin-top: 18px;">
+          <button type="button" class="btn btn-secondary" onclick="goToEqEnrollStep1()">
+            ⬅ Quay Lại Sửa Thông Tin
+          </button>
+          <button type="button" class="btn btn-warning" id="btnResetRfid" style="display: none;" onclick="resetRfidScan()">
+            🔄 Quét Thẻ Khác
+          </button>
+          <button type="button" class="btn btn-success" id="btnSaveEquipment" disabled onclick="submitEquipmentEnroll()">
+            💾 Xác Nhận & Lưu Vào Database
+          </button>
+        </div>
+      </div>
+
+      <!-- BƯỚC 3: HOÀN THÀNH LƯU VÀO DATABASE -->
+      <div id="eqEnrollStep3" class="modal-step-body" style="display: none; text-align: center; padding: 28px 12px;">
+        <div style="font-size: 54px; margin-bottom: 12px;">🎉</div>
+        <h3 style="color: var(--accent-green); font-size: 20px; margin-bottom: 10px;">ĐĂNG KÝ THIẾT BỊ THÀNH CÔNG!</h3>
+        <p id="eqEnrollSuccessDetail" style="color: var(--text-muted); font-size: 14px; margin-bottom: 22px; line-height: 1.6;"></p>
+        <div style="display: flex; gap: 12px; justify-content: center;">
+          <button type="button" class="btn btn-primary" onclick="closeEnrollEquipmentModal()" style="width: auto; padding: 10px 24px;">
+            Đóng & Xem Danh Sách
+          </button>
+          <button type="button" class="btn btn-secondary" onclick="resetEquipmentEnrollForm()" style="width: auto; padding: 10px 24px;">
+            ➕ Thêm Thiết Bị Khác
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL XEM ẢNH CHÂN DUNG -->
+  <div id="modalPhotoView" class="modal-overlay" style="display: none;" onclick="closePhotoModal()">
+    <div class="modal-card" style="max-width: 420px; text-align: center;" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h3 id="photoModalTitle">Ảnh Chân Dung Giảng Viên</h3>
+        <button class="modal-close" onclick="closePhotoModal()">✕</button>
+      </div>
+      <div style="padding: 16px;">
+        <img id="photoModalImg" src="" alt="Ảnh chân dung" style="max-width: 100%; max-height: 380px; border-radius: 8px; border: 1px solid var(--border-color); object-fit: contain;">
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL XÁC NHẬN XÓA (Thay thế window.confirm để hoạt động trên mọi trình duyệt/webview) -->
+  <div id="modalConfirmDelete" class="modal-overlay" style="display: none;" onclick="closeConfirmDeleteModal()">
+    <div class="modal-card" style="max-width: 440px;" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h3 id="confirmDeleteTitle">Xác Nhận Xóa</h3>
+        <button class="modal-close" onclick="closeConfirmDeleteModal()">✕</button>
+      </div>
+      <div class="modal-step-body">
+        <p id="confirmDeleteMessage" style="color: var(--text-main); font-size: 14px; line-height: 1.6; white-space: pre-line;"></p>
+        <div class="modal-actions" style="margin-top: 20px;">
+          <button type="button" class="btn btn-secondary" onclick="closeConfirmDeleteModal()">Hủy Bỏ</button>
+          <button type="button" class="btn btn-danger" id="btnConfirmDeleteOk" style="background: #dc2626; color: #fff;">🗑️ Xác Nhận Xóa</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast"></div>
+
+  <script>
+    // Lấy URL Backend từ input
+    function getApiUrl() {
+      return document.getElementById("backendUrl").value.trim().replace(/\/+$/, "");
+    }
+
+    // Hiển thị thông báo Toast
+    function showToast(msg, isSuccess = true) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.className = isSuccess ? "toast-success" : "toast-error";
+      toast.style.display = "block";
+      setTimeout(() => {
+        toast.style.display = "none";
+      }, 3500);
+    }
+
+    // Chuyển Tab
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.remove("active"));
+      document.querySelectorAll(".tab-content").forEach(content => content.classList.remove("active"));
+
+      if (tabName === "teachers") {
+        document.querySelectorAll(".tab-btn")[0].classList.add("active");
+        document.getElementById("tab-teachers").classList.add("active");
+        loadTeachers();
+      } else if (tabName === "equipments") {
+        document.querySelectorAll(".tab-btn")[1].classList.add("active");
+        document.getElementById("tab-equipments").classList.add("active");
+        loadLectureHallsForSelect();
+        loadEquipments();
+      } else if (tabName === "transactions") {
+        document.querySelectorAll(".tab-btn")[2].classList.add("active");
+        document.getElementById("tab-transactions").classList.add("active");
+        loadTransactions();
+      }
+    }
+
+    let lectureHallsCache = [];
+    async function loadLectureHallsForSelect() {
+      try {
+        const res = await fetch(`${getApiUrl()}/lecture-halls`);
+        if (!res.ok) return;
+        lectureHallsCache = await res.json();
+        lectureHallsCache.sort((a, b) => a.code.localeCompare(b.code));
+
+        const filterSelect = document.getElementById("filterEquipmentHall");
+        if (filterSelect) {
+          const currentFilter = filterSelect.value;
+          filterSelect.innerHTML = '<option value="">🏢 Tất cả Giảng Đường</option>' +
+            lectureHallsCache.map(h => `<option value="${h.id}">${escapeHtml(h.name)} (${h.code})</option>`).join('');
+          if (currentFilter) filterSelect.value = currentFilter;
+        }
+
+        const enrollHallSelect = document.getElementById("eqEnrollHall");
+        if (enrollHallSelect) {
+          const currentVal = enrollHallSelect.value;
+          enrollHallSelect.innerHTML = '<option value="">-- Chọn Giảng Đường --</option>' +
+            lectureHallsCache.map(h => `<option value="${h.id}">${escapeHtml(h.name)} (${h.code}) - ${escapeHtml(h.location || '')}</option>`).join('');
+          if (currentVal) enrollHallSelect.value = currentVal;
+        }
+      } catch (err) {
+        console.error("Lỗi nạp danh sách giảng đường:", err);
+      }
+    }
+
+    function setEnrollDept(deptVal) {
+      document.getElementById("enrollDept").value = deptVal;
+    }
+
+    // Kiểm tra kết nối Backend
+    async function checkHealth() {
+      const statusBadge = document.getElementById("connStatus");
+      const statusText = document.getElementById("connText");
+      statusText.textContent = "Đang kết nối...";
+
+      try {
+        const res = await fetch(`${getApiUrl()}/teachers`, { method: "GET" });
+        if (res.ok) {
+          statusBadge.className = "status-badge connected";
+          statusText.textContent = "Online";
+          return true;
+        } else {
+          throw new Error("HTTP " + res.status);
+        }
+      } catch (err) {
+        statusBadge.className = "status-badge";
+        statusText.textContent = "Offline";
+        return false;
+      }
+    }
+
+    // ==========================================
+    // 1. QUẢN LÝ GIÁO VIÊN
+    // ==========================================
+    let allTeachersCache = [];
+
+    async function loadTeachers() {
+      const tbody = document.getElementById("teacherTableBody");
+      try {
+        const res = await fetch(`${getApiUrl()}/teachers`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        allTeachersCache = data || [];
+        renderTeachers(allTeachersCache);
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--accent-red);">Không thể kết nối Backend (${err.message}). Hãy kiểm tra Backend đã chạy chưa.</td></tr>`;
+      }
+    }
+
+    function renderTeachers(data) {
+      const tbody = document.getElementById("teacherTableBody");
+      document.getElementById("countTeachers").textContent = `${data.length} người`;
+
+      if (!data || data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Không tìm thấy giáo viên nào trong cơ sở dữ liệu.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = data.map(t => {
+        // Tình trạng mượn thiết bị dựa trên transactions active từ Backend
+        const activeTxs = t.transactions || [];
+        let borrowStatusHtml = '';
+
+        if (activeTxs.length > 0) {
+          const borrowedItems = [];
+          activeTxs.forEach(tx => {
+            if (tx.items && tx.items.length > 0) {
+              tx.items.forEach(it => {
+                const eqName = it.equipment ? it.equipment.name : (it.equipmentId ? it.equipmentId.slice(0, 8) : 'Thiết bị');
+                borrowedItems.push(eqName);
+              });
+            }
+          });
+
+          if (borrowedItems.length > 0) {
+            borrowStatusHtml = `
+              <span class="status-pill pill-borrowed">🔴 Đang mượn (${borrowedItems.length} món)</span>
+              <div style="font-size: 11px; color: #fbbf24; margin-top: 4px; line-height: 1.4;">
+                ${escapeHtml(borrowedItems.join(", "))}
+              </div>
+            `;
+          } else {
+            borrowStatusHtml = `<span class="status-pill pill-borrowed">🔴 Đang mượn</span>`;
+          }
+        } else {
+          borrowStatusHtml = `<span class="status-pill pill-available">🟢 Không mượn</span>`;
+        }
+
+        return `
+          <tr>
+            <td><span class="code-tag">${escapeHtml(t.employeeCode)}</span></td>
+            <td><strong>${escapeHtml(t.name)}</strong></td>
+            <td><span style="color: var(--accent-blue);">${escapeHtml(t.department || "Chưa phân bổ")}</span></td>
+            <td>${t.role === "admin" ? "🛡️ Quản trị" : "👨‍🏫 Giảng viên"}</td>
+            <td>${borrowStatusHtml}</td>
+            <td style="text-align: center;">
+              <button class="btn-sm btn-delete"
+                data-id="${escapeHtml(t.id)}"
+                data-name="${escapeHtml(t.name)}"
+                data-code="${escapeHtml(t.employeeCode)}"
+                onclick="handleDeleteTeacher(this.dataset.id, this.dataset.name, this.dataset.code)">
+                🗑️ Xóa
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function filterTeachers() {
+      const query = document.getElementById("teacherSearchInput").value.trim().toLowerCase();
+      if (!query) {
+        renderTeachers(allTeachersCache);
+        return;
+      }
+      const filtered = allTeachersCache.filter(t =>
+        (t.name && t.name.toLowerCase().includes(query)) ||
+        (t.employeeCode && t.employeeCode.toLowerCase().includes(query)) ||
+        (t.department && t.department.toLowerCase().includes(query)) ||
+        (t.id && t.id.toLowerCase().includes(query))
+      );
+      renderTeachers(filtered);
+    }
+
+    async function handleToggleTeacherStatus(id, currentStatus, name) {
+      const newStatus = currentStatus === "active" ? "inactive" : "active";
+      if (!confirm(`Bạn có muốn đổi trạng thái giáo viên "${name}" sang [${newStatus}]?`)) return;
+
+      try {
+        const res = await fetch(`${getApiUrl()}/teachers/${id}/status`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: newStatus })
+        });
+        if (!res.ok) throw new Error("Lỗi cập nhật trạng thái");
+        showToast(`✅ Đã đổi trạng thái "${name}" sang ${newStatus}`);
+        loadTeachers();
+      } catch (err) {
+        showToast(`❌ ${err.message}`, false);
+      }
+    }
+
+    let pendingConfirmAction = null;
+
+    function openConfirmDeleteModal(title, message, onConfirm) {
+      document.getElementById("confirmDeleteTitle").textContent = title;
+      document.getElementById("confirmDeleteMessage").textContent = message;
+      pendingConfirmAction = onConfirm;
+      const btn = document.getElementById("btnConfirmDeleteOk");
+      btn.disabled = false;
+      btn.textContent = "🗑️ Xác Nhận Xóa";
+      btn.onclick = async function() {
+        if (!pendingConfirmAction) return;
+        const action = pendingConfirmAction;
+        btn.disabled = true;
+        btn.textContent = "⏳ Đang xóa...";
+        try {
+          await action();
+        } finally {
+          closeConfirmDeleteModal();
+        }
+      };
+      document.getElementById("modalConfirmDelete").style.display = "flex";
+    }
+
+    function closeConfirmDeleteModal() {
+      pendingConfirmAction = null;
+      document.getElementById("modalConfirmDelete").style.display = "none";
+    }
+
+    function handleDeleteTeacher(id, name, code) {
+      openConfirmDeleteModal(
+        "Xác Nhận Xóa Giảng Viên",
+        `Xác nhận xóa giáo viên "${name}" (${code}) khỏi hệ thống?\n(Dữ liệu khuôn mặt và lịch sử giao dịch liên quan sẽ được dọn sạch).`,
+        async () => {
+          try {
+            const res = await fetch(`${getApiUrl()}/teachers/${id}`, {
+              method: "DELETE"
+            });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.message || "Lỗi xóa giáo viên");
+            showToast(`✅ ${result.message}`);
+            loadTeachers();
+          } catch (err) {
+            showToast(`❌ ${err.message}`, false);
+          }
+        }
+      );
+    }
+
+    // ==========================================
+    // MODAL XEM ẢNH CHÂN DUNG
+    // ==========================================
+    function openPhotoModal(name, url) {
+      document.getElementById("photoModalTitle").textContent = `Ảnh Chân Dung: ${name}`;
+      document.getElementById("photoModalImg").src = url;
+      document.getElementById("modalPhotoView").style.display = "flex";
+    }
+
+    function closePhotoModal() {
+      document.getElementById("modalPhotoView").style.display = "none";
+      document.getElementById("photoModalImg").src = "";
+    }
+
+    // ==============================================================
+    // 2. FLOW THÊM GIÁO VIÊN & QUÉT KHUÔN MẶT BẮT BUỘC
+    // ==============================================================
+    let webcamStream = null;
+    let capturedImageBase64 = null;
+
+    function openEnrollModal() {
+      resetEnrollForm();
+      document.getElementById("modalEnrollTeacher").style.display = "flex";
+    }
+
+    function closeEnrollModal() {
+      stopWebcam();
+      document.getElementById("modalEnrollTeacher").style.display = "none";
+    }
+
+    function updateStepper(step) {
+      const s1 = document.getElementById("stepIndicator1");
+      const s2 = document.getElementById("stepIndicator2");
+      const s3 = document.getElementById("stepIndicator3");
+
+      s1.className = "step-item" + (step === 1 ? " active" : (step > 1 ? " completed" : ""));
+      s2.className = "step-item" + (step === 2 ? " active" : (step > 2 ? " completed" : ""));
+      s3.className = "step-item" + (step === 3 ? " active" : "");
+    }
+
+    function resetEnrollForm() {
+      document.getElementById("enrollCode").value = "";
+      document.getElementById("enrollName").value = "";
+      document.getElementById("enrollDept").value = "";
+      document.getElementById("enrollRole").value = "teacher";
+      capturedImageBase64 = null;
+      document.getElementById("fileImageInput").value = "";
+
+      document.getElementById("enrollStep1").style.display = "block";
+      document.getElementById("enrollStep2").style.display = "none";
+      document.getElementById("enrollStep3").style.display = "none";
+      updateStepper(1);
+    }
+
+    function goToEnrollStep1() {
+      stopWebcam();
+      document.getElementById("enrollStep1").style.display = "block";
+      document.getElementById("enrollStep2").style.display = "none";
+      document.getElementById("enrollStep3").style.display = "none";
+      updateStepper(1);
+    }
+
+    function goToEnrollStep2() {
+      const code = document.getElementById("enrollCode").value.trim();
+      const name = document.getElementById("enrollName").value.trim();
+      const dept = document.getElementById("enrollDept").value.trim();
+
+      if (!code) {
+        showToast("Vui lòng nhập Mã Cán bộ / Giảng viên", false);
+        document.getElementById("enrollCode").focus();
+        return;
+      }
+      if (!name) {
+        showToast("Vui lòng nhập Họ và Tên giảng viên", false);
+        document.getElementById("enrollName").focus();
+        return;
+      }
+      if (!dept) {
+        showToast("Vui lòng nhập Thuộc Đơn vị / Khoa / Viện", false);
+        document.getElementById("enrollDept").focus();
+        return;
+      }
+
+      document.getElementById("enrollStep1").style.display = "none";
+      document.getElementById("enrollStep2").style.display = "block";
+      document.getElementById("enrollStep3").style.display = "none";
+      updateStepper(2);
+
+      // Mặc định mở chế độ chọn ảnh thẻ thay vì tự động bật camera
+      initUploadPhotoMode();
+    }
+
+    let enrollPhotoMode = "upload"; // "upload" | "camera"
+
+    function initUploadPhotoMode() {
+      enrollPhotoMode = "upload";
+      stopWebcam();
+      capturedImageBase64 = null;
+      document.getElementById("fileImageInput").value = "";
+      document.getElementById("photoUploadDropzone").style.display = "flex";
+      document.getElementById("webcamVideo").style.display = "none";
+      document.getElementById("faceGuideOverlay").style.display = "none";
+      document.getElementById("snapshotPreview").style.display = "none";
+      document.getElementById("btnRetakePhoto").style.display = "none";
+      document.getElementById("btnCaptureAndSave").textContent = "💾 Phân Tích & Lưu Giảng Viên";
+      document.getElementById("btnSwitchPhotoMode").textContent = "📷 Hoặc dùng Camera trực tiếp";
+      const statusText = document.getElementById("cameraStatusText");
+      statusText.textContent = "Chọn ảnh thẻ hoặc ảnh chân dung rõ 1 khuôn mặt của giảng viên.";
+      statusText.style.color = "var(--text-muted)";
+    }
+
+    function toggleEnrollPhotoMode() {
+      if (enrollPhotoMode === "upload") {
+        enrollPhotoMode = "camera";
+        document.getElementById("photoUploadDropzone").style.display = "none";
+        document.getElementById("btnSwitchPhotoMode").textContent = "🪪 Quay lại chọn Ảnh Thẻ";
+        startWebcam();
+      } else {
+        initUploadPhotoMode();
+      }
+    }
+
+    async function startWebcam() {
+      const video = document.getElementById("webcamVideo");
+      const statusText = document.getElementById("cameraStatusText");
+      const preview = document.getElementById("snapshotPreview");
+      const overlay = document.getElementById("faceGuideOverlay");
+
+      preview.style.display = "none";
+      video.style.display = "block";
+      overlay.style.display = "flex";
+      document.getElementById("btnRetakePhoto").style.display = "none";
+      document.getElementById("btnCaptureAndSave").textContent = "📸 Chụp & Lưu Giảng Viên";
+
+      statusText.textContent = "🎥 Đang mở Camera webcam...";
+      statusText.style.color = "var(--text-muted)";
+
+      try {
+        webcamStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            facingMode: "user"
+          }
+        });
+        video.srcObject = webcamStream;
+        await video.play();
+        statusText.textContent = "🎥 Camera đã sẵn sàng! Căn chỉnh khuôn mặt vào khung và bấm nút chụp.";
+      } catch (err) {
+        console.warn("Webcam error:", err);
+        statusText.textContent = "⚠️ Không thể mở Camera trực tiếp trên trình duyệt (" + err.message + "). Bạn có thể chọn file ảnh chân dung bên dưới.";
+        statusText.style.color = "var(--accent-red)";
+      }
+    }
+
+    function stopWebcam() {
+      if (webcamStream) {
+        webcamStream.getTracks().forEach(track => track.stop());
+        webcamStream = null;
+      }
+    }
+
+    function takeSnapshot() {
+      const video = document.getElementById("webcamVideo");
+      const canvas = document.getElementById("snapshotCanvas");
+      const preview = document.getElementById("snapshotPreview");
+      const overlay = document.getElementById("faceGuideOverlay");
+
+      if (!webcamStream || video.videoWidth === 0) {
+        return null;
+      }
+
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      capturedImageBase64 = canvas.toDataURL("image/jpeg", 0.95);
+      preview.src = capturedImageBase64;
+      preview.style.display = "block";
+      video.style.display = "none";
+      overlay.style.display = "none";
+
+      document.getElementById("btnRetakePhoto").style.display = "inline-flex";
+      document.getElementById("btnCaptureAndSave").textContent = "💾 Xác Nhận Lưu Giảng Viên";
+      document.getElementById("cameraStatusText").textContent = "✅ Đã chụp ảnh xong! Bấm 'Xác Nhận Lưu' để phân tích khuôn mặt và lưu vào Database.";
+      document.getElementById("cameraStatusText").style.color = "var(--accent-blue)";
+      return capturedImageBase64;
+    }
+
+    function retakePhoto() {
+      capturedImageBase64 = null;
+      document.getElementById("fileImageInput").value = "";
+      if (enrollPhotoMode === "camera") {
+        startWebcam();
+      } else {
+        initUploadPhotoMode();
+      }
+    }
+
+    function loadImageFileForEnroll(file) {
+      if (!file || !file.type.startsWith("image/")) {
+        showToast("Vui lòng chọn tệp ảnh hợp lệ (JPG, PNG, WEBP)!", false);
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        capturedImageBase64 = e.target.result;
+        enrollPhotoMode = "upload";
+        const preview = document.getElementById("snapshotPreview");
+        const video = document.getElementById("webcamVideo");
+        const overlay = document.getElementById("faceGuideOverlay");
+        const dropzone = document.getElementById("photoUploadDropzone");
+
+        dropzone.style.display = "none";
+        preview.src = capturedImageBase64;
+        preview.style.display = "block";
+        video.style.display = "none";
+        overlay.style.display = "none";
+
+        document.getElementById("btnRetakePhoto").style.display = "inline-flex";
+        document.getElementById("btnRetakePhoto").textContent = "🔄 Đổi Ảnh Khác";
+        document.getElementById("btnCaptureAndSave").textContent = "💾 Phân Tích & Lưu Giảng Viên";
+        document.getElementById("btnSwitchPhotoMode").textContent = "📷 Hoặc dùng Camera trực tiếp";
+        document.getElementById("cameraStatusText").textContent = `✅ Đã nạp ảnh thẻ: ${file.name}. Bấm 'Phân Tích & Lưu Giảng Viên' để hoàn tất.`;
+        document.getElementById("cameraStatusText").style.color = "var(--accent-blue)";
+        stopWebcam();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleFileSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      loadImageFileForEnroll(file);
+    }
+
+    // Hỗ trợ kéo thả ảnh thẻ vào khung chọn ảnh
+    (function setupPhotoDropzone() {
+      const dropzone = document.getElementById("photoUploadDropzone");
+      if (!dropzone) return;
+      dropzone.addEventListener("dragover", function(e) {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+      dropzone.addEventListener("dragleave", function() {
+        dropzone.classList.remove("dragover");
+      });
+      dropzone.addEventListener("drop", function(e) {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) loadImageFileForEnroll(file);
+      });
+    })();
+
+    async function captureAndEnroll() {
+      // Nếu đang ở chế độ Camera và chưa chụp thì chụp trước
+      if (!capturedImageBase64 && enrollPhotoMode === "camera") {
+        takeSnapshot();
+      }
+
+      if (!capturedImageBase64) {
+        showToast("Vui lòng chọn ảnh thẻ hoặc chụp ảnh trước khi lưu!", false);
+        return;
+      }
+
+      const btn = document.getElementById("btnCaptureAndSave");
+      const statusText = document.getElementById("cameraStatusText");
+      btn.disabled = true;
+      btn.textContent = "⏳ Đang phân tích AI & lưu DB...";
+      statusText.textContent = "⏳ Đang trích xuất vector 128D & kiểm tra chống trùng lặp khuôn mặt...";
+      statusText.style.color = "var(--accent-blue)";
+
+      const payload = {
+        employeeCode: document.getElementById("enrollCode").value.trim().toUpperCase(),
+        name: document.getElementById("enrollName").value.trim(),
+        department: document.getElementById("enrollDept").value.trim() || undefined,
+        role: document.getElementById("enrollRole").value,
+        imageBase64: capturedImageBase64
+      };
+
+      try {
+        const res = await fetch(`${getApiUrl()}/teachers/enroll-web`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        const result = await res.json();
+        if (!res.ok) {
+          const errDetail = Array.isArray(result.message) ? result.message.join("; ") : (result.message || "Lỗi đăng ký giảng viên");
+          throw new Error(errDetail);
+        }
+
+        // Thành công: chuyển sang Step 3
+        stopWebcam();
+        document.getElementById("enrollStep2").style.display = "none";
+        document.getElementById("enrollStep3").style.display = "block";
+        updateStepper(3);
+
+        document.getElementById("enrollSuccessDetail").innerHTML = `
+          Giảng viên: <strong>${escapeHtml(result.name)}</strong> (${escapeHtml(result.employeeCode)})<br>
+          Đơn vị: <strong>${escapeHtml(result.department || 'Chưa phân bổ')}</strong><br>
+          Vector khuôn mặt 128D đã được nạp thành công vào hệ thống nhận diện Kiosk.
+        `;
+
+        showToast(`🎉 Đã thêm giảng viên ${result.name} thành công!`);
+        loadTeachers();
+
+      } catch (err) {
+        showToast(`❌ ${err.message}`, false);
+        statusText.textContent = `❌ ${err.message}`;
+        statusText.style.color = "var(--accent-red)";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = capturedImageBase64 ? "💾 Xác Nhận Lưu Giảng Viên" : "📸 Chụp & Lưu Giảng Viên";
+      }
+    }
+
+    // ==========================================
+    // 3. QUẢN LÝ THIẾT BỊ
+    // ==========================================
+    let allEquipmentsCache = [];
+
+    async function loadEquipments() {
+      const tbody = document.getElementById("equipmentTableBody");
+      try {
+        const res = await fetch(`${getApiUrl()}/equipments`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        allEquipmentsCache = data || [];
+        renderEquipments(allEquipmentsCache);
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--accent-red);">Không thể kết nối Backend (${err.message}). Hãy kiểm tra Backend đã chạy chưa.</td></tr>`;
+      }
+    }
+
+    function renderEquipments(data) {
+      const tbody = document.getElementById("equipmentTableBody");
+      document.getElementById("countEquipments").textContent = `${data.length} món`;
+
+      if (!data || data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">Không tìm thấy thiết bị nào phù hợp.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = data.map(eq => {
+        let pillClass = "pill-available";
+        let pillText = "Sẵn sàng";
+        if (eq.status === "borrowed") {
+          pillClass = "pill-borrowed";
+          pillText = "Đang mượn";
+        } else if (eq.status !== "available") {
+          pillClass = "pill-inactive";
+          pillText = eq.status;
+        }
+
+        const hallName = eq.lectureHall ? `${eq.lectureHall.name} (${eq.lectureHall.code})` : "Chưa phân bổ";
+        const roomBadge = eq.room 
+          ? `<span style="background: #1e3a5f; color: #93c5fd; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; border: 1px solid #2563eb; display: inline-block;">📍 Phòng ${escapeHtml(eq.room)}</span>`
+          : `<span style="background: #1f2937; color: #38bdf8; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; border: 1px solid #334155; display: inline-block;">🏢 Chung tòa nhà</span>`;
+
+        return `
+          <tr>
+            <td><span class="code-tag">${escapeHtml(eq.epc)}</span></td>
+            <td><strong>${escapeHtml(eq.name)}</strong></td>
+            <td>${escapeHtml(eq.type)}</td>
+            <td><span style="color: var(--accent-blue); font-weight: 600;">${escapeHtml(hallName)}</span></td>
+            <td>${roomBadge}</td>
+            <td><span class="status-pill ${pillClass}">${pillText}</span></td>
+            <td style="text-align: center;">
+              <button class="btn-sm btn-delete"
+                data-id="${escapeHtml(eq.id)}"
+                data-name="${escapeHtml(eq.name)}"
+                data-epc="${escapeHtml(eq.epc)}"
+                onclick="handleDeleteEquipment(this.dataset.id, this.dataset.name, this.dataset.epc)">
+                🗑️ Xóa
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function filterEquipments() {
+      const query = (document.getElementById("equipmentSearchInput").value || "").trim().toLowerCase();
+      const hallId = document.getElementById("filterEquipmentHall").value;
+
+      let filtered = allEquipmentsCache;
+      if (hallId) {
+        filtered = filtered.filter(eq => eq.lectureHallId === hallId);
+      }
+      if (query) {
+        filtered = filtered.filter(eq =>
+          (eq.name && eq.name.toLowerCase().includes(query)) ||
+          (eq.epc && eq.epc.toLowerCase().includes(query)) ||
+          (eq.type && eq.type.toLowerCase().includes(query)) ||
+          (eq.room && eq.room.toLowerCase().includes(query)) ||
+          (eq.lectureHall && (eq.lectureHall.name.toLowerCase().includes(query) || eq.lectureHall.code.toLowerCase().includes(query)))
+        );
+      }
+      renderEquipments(filtered);
+    }
+
+    // ==========================================
+    // ÂM THANH BEEP KHI QUÉT RFID (Web Audio API)
+    // ==========================================
+    function playScanBeep(isSuccess = true) {
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        const ctx = new AudioContext();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (isSuccess) {
+          // Âm beep sắc nét chuẩn máy quét công nghiệp POS/RFID (1800Hz, 100ms)
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(1800, ctx.currentTime);
+          gain.gain.setValueAtTime(0.25, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
+          osc.start(ctx.currentTime);
+          osc.stop(ctx.currentTime + 0.12);
+        } else {
+          // Âm cảnh báo khi thẻ bị trùng lặp hoặc lỗi (sawtooth 320Hz, 250ms)
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(320, ctx.currentTime);
+          gain.gain.setValueAtTime(0.3, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+          osc.start(ctx.currentTime);
+          osc.stop(ctx.currentTime + 0.25);
+        }
+      } catch (e) {
+        console.warn("AudioContext không khả dụng:", e);
+      }
+    }
+
+    // ==========================================
+    // MODAL ĐĂNG KÝ THIẾT BỊ MỚI & QUÉT THẺ RFID
+    // ==========================================
+    let currentEnrollingEquipment = {
+      name: "",
+      type: "",
+      lectureHallId: "",
+      room: null,
+      notes: "",
+      epc: ""
+    };
+
+    function openEnrollEquipmentModal() {
+      // Đặt lại form
+      document.getElementById("eqEnrollName").value = "";
+      document.getElementById("eqEnrollType").value = "Microphone";
+      document.getElementById("eqScopeRoomRadio").checked = true;
+      document.getElementById("eqEnrollRoom").value = "101";
+      document.getElementById("eqEnrollNotes").value = "";
+      handleEqScopeChange();
+
+      // Nạp danh sách giảng đường vào select modal
+      const hallSelect = document.getElementById("eqEnrollHall");
+      if (hallSelect && lectureHallsCache.length > 0) {
+        hallSelect.innerHTML = '<option value="">-- Chọn Giảng Đường --</option>' +
+          lectureHallsCache.map(h => `<option value="${h.id}">${escapeHtml(h.name)} (${h.code}) - ${escapeHtml(h.location || '')}</option>`).join('');
+        // Mặc định chọn giảng đường đầu tiên nếu có
+        hallSelect.value = lectureHallsCache[0].id;
+      }
+
+      goToEqEnrollStep1();
+      document.getElementById("modalEnrollEquipment").style.display = "flex";
+      setTimeout(() => document.getElementById("eqEnrollName").focus(), 150);
+    }
+
+    function closeEnrollEquipmentModal() {
+      document.getElementById("modalEnrollEquipment").style.display = "none";
+      resetRfidScan();
+    }
+
+    function setEqModalType(typeVal) {
+      document.getElementById("eqEnrollType").value = typeVal;
+      if (typeVal === "Remote" || typeVal === "Adapter" || typeVal === "Pointer") {
+        document.getElementById("eqScopeBuildingRadio").checked = true;
+        handleEqScopeChange();
+      } else {
+        document.getElementById("eqScopeRoomRadio").checked = true;
+        handleEqScopeChange();
+      }
+    }
+
+    function handleEqScopeChange() {
+      const isRoom = document.getElementById("eqScopeRoomRadio").checked;
+      const roomContainer = document.getElementById("eqRoomContainer");
+      const hint = document.getElementById("eqBuildingHint");
+      const roomInput = document.getElementById("eqEnrollRoom");
+
+      if (isRoom) {
+        roomContainer.style.display = "block";
+        hint.style.display = "none";
+        if (!roomInput.value) roomInput.value = "101";
+      } else {
+        roomContainer.style.display = "none";
+        hint.style.display = "block";
+        roomInput.value = "";
+      }
+    }
+
+    function setEqModalRoom(roomVal) {
+      document.getElementById("eqEnrollRoom").value = roomVal;
+    }
+
+    function goToEqEnrollStep1() {
+      document.getElementById("eqEnrollStep1").style.display = "block";
+      document.getElementById("eqEnrollStep2").style.display = "none";
+      document.getElementById("eqEnrollStep3").style.display = "none";
+
+      document.getElementById("eqStepIndicator1").className = "step-item active";
+      document.getElementById("eqStepIndicator2").className = "step-item";
+      document.getElementById("eqStepIndicator3").className = "step-item";
+    }
+
+    function goToEqEnrollStep2() {
+      const name = document.getElementById("eqEnrollName").value.trim();
+      const type = document.getElementById("eqEnrollType").value.trim();
+      const hallId = document.getElementById("eqEnrollHall").value;
+      const isRoom = document.getElementById("eqScopeRoomRadio").checked;
+      const roomVal = document.getElementById("eqEnrollRoom").value.trim();
+      const notesVal = document.getElementById("eqEnrollNotes").value.trim();
+
+      if (!name) {
+        showToast("⚠️ Vui lòng nhập Tên Thiết Bị!", false);
+        document.getElementById("eqEnrollName").focus();
+        return;
+      }
+      if (!type) {
+        showToast("⚠️ Vui lòng chọn hoặc nhập Loại Thiết Bị!", false);
+        document.getElementById("eqEnrollType").focus();
+        return;
+      }
+      if (!hallId) {
+        showToast("⚠️ Vui lòng chọn Giảng Đường quản lý thiết bị!", false);
+        document.getElementById("eqEnrollHall").focus();
+        return;
+      }
+      if (isRoom && !roomVal) {
+        showToast("⚠️ Vui lòng nhập Số Phòng hoặc chọn 'Dùng chung cả tòa'!", false);
+        document.getElementById("eqEnrollRoom").focus();
+        return;
+      }
+
+      // Lưu thông tin bước 1
+      currentEnrollingEquipment = {
+        name,
+        type,
+        lectureHallId: hallId,
+        room: isRoom ? roomVal : null,
+        notes: notesVal,
+        epc: ""
+      };
+
+      // Cập nhật thẻ tóm tắt bước 2
+      const hallObj = lectureHallsCache.find(h => h.id === hallId);
+      const hallLabel = hallObj ? `${hallObj.name} (${hallObj.code})` : "Giảng đường";
+      document.getElementById("rfidSumName").textContent = name;
+      document.getElementById("rfidSumType").textContent = type;
+      document.getElementById("rfidSumLocation").textContent = isRoom ? `Phòng ${roomVal} - ${hallLabel}` : `Chung tòa - ${hallLabel}`;
+
+      // Chuyển UI sang bước 2
+      document.getElementById("eqEnrollStep1").style.display = "none";
+      document.getElementById("eqEnrollStep2").style.display = "block";
+      document.getElementById("eqEnrollStep3").style.display = "none";
+
+      document.getElementById("eqStepIndicator1").className = "step-item done";
+      document.getElementById("eqStepIndicator2").className = "step-item active";
+      document.getElementById("eqStepIndicator3").className = "step-item";
+
+      resetRfidScan();
+      setTimeout(() => {
+        const liveInp = document.getElementById("eqRfidLiveInput");
+        if (liveInp) liveInp.focus();
+      }, 200);
+    }
+
+    function handleRfidInputKey(event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        checkAndApplyManualRfid();
+      }
+    }
+
+    function checkAndApplyManualRfid() {
+      const raw = document.getElementById("eqRfidLiveInput").value.trim();
+      if (!raw) {
+        showToast("⚠️ Hãy quẹt thẻ RFID hoặc nhập mã EPC trước!", false);
+        return;
+      }
+      onRfidScanned(raw);
+    }
+
+    function simulateDemoTag() {
+      // Giả lập 1 thẻ RFID EPC demo thực tế
+      const hex = Math.random().toString(16).substring(2, 8).toUpperCase();
+      const typePrefix = (currentEnrollingEquipment.type || "EQ").replace(/\s+/g, "").toUpperCase().substring(0, 5);
+      const demoEpc = `EPC-${typePrefix}-${hex}`;
+      document.getElementById("eqRfidLiveInput").value = demoEpc;
+      onRfidScanned(demoEpc);
+    }
+
+    async function scanFromPn532Hardware() {
+      const btn = document.getElementById("btnPn532Scan");
+      const oldText = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = "⏳ Đang quét PN532 (I2C)...";
+
+      try {
+        const res = await fetch(`${getApiUrl()}/equipments/scan/hardware`);
+        const data = await res.json();
+        if (data && data.success && data.epc) {
+          showToast(`📡 ${data.message}`);
+          onRfidScanned(data.epc);
+        } else {
+          showToast(`⚠️ ${data.message || 'Không tìm thấy thẻ trên PN532'}`, false);
+        }
+      } catch (err) {
+        showToast(`❌ Lỗi kết nối phần cứng PN532: ${err.message}`, false);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = oldText;
+      }
+    }
+
+    async function onRfidScanned(rawEpc) {
+      const epc = rawEpc.trim().toUpperCase();
+      if (!epc) return;
+
+      document.getElementById("eqRfidLiveInput").value = epc;
+      const resultBox = document.getElementById("rfidScanResultBox");
+      const btnSave = document.getElementById("btnSaveEquipment");
+      const btnReset = document.getElementById("btnResetRfid");
+
+      try {
+        // Kiểm tra xem thẻ đã tồn tại trong DB chưa
+        const res = await fetch(`${getApiUrl()}/equipments/epc/${encodeURIComponent(epc)}`);
+        if (res.ok) {
+          // Thẻ ĐÃ ĐƯỢC ĐĂNG KÝ cho thiết bị khác!
+          const existing = await res.json();
+          playScanBeep(false);
+
+          resultBox.className = "rfid-detected-card error";
+          resultBox.style.display = "flex";
+          resultBox.innerHTML = `
+            <div style="font-size: 28px;">⚠️</div>
+            <div style="flex: 1;">
+              <div style="font-weight: 700; color: #f87171; font-size: 14px;">MÃ THẺ RFID ĐÃ TỒN TẠI!</div>
+              <div style="font-family: monospace; font-size: 15px; font-weight: 700; color: #fff; margin: 2px 0;">${escapeHtml(epc)}</div>
+              <div style="font-size: 12px; color: #fca5a5;">
+                Thẻ này đã gán cho: <strong>${escapeHtml(existing.name)}</strong> (${escapeHtml(existing.type)}, ${existing.room ? 'P' + escapeHtml(existing.room) : 'Chung tòa'}).
+                <br>Vui lòng lấy thẻ RFID khác chưa qua sử dụng!
+              </div>
+            </div>
+          `;
+          btnSave.disabled = true;
+          btnReset.style.display = "inline-block";
+          showToast(`⚠️ Thẻ RFID [${epc}] đã tồn tại trong hệ thống!`, false);
+          return;
+        }
+
+        // Thẻ CHƯA TỒN TẠI -> HỢP LỆ!
+        playScanBeep(true);
+        currentEnrollingEquipment.epc = epc;
+
+        resultBox.className = "rfid-detected-card";
+        resultBox.style.display = "flex";
+        resultBox.innerHTML = `
+          <div style="font-size: 28px;">✅</div>
+          <div style="flex: 1;">
+            <div style="font-weight: 700; color: #34d399; font-size: 14px;">ĐÃ NHẬN THẺ RFID HỢP LỆ</div>
+            <div style="font-family: monospace; font-size: 16px; font-weight: 800; color: #fff; letter-spacing: 1px; margin: 3px 0;">
+              ${escapeHtml(epc)}
+            </div>
+            <div style="font-size: 12px; color: #a7f3d0;">
+              Sẵn sàng gán cho thiết bị <strong>${escapeHtml(currentEnrollingEquipment.name)}</strong>. Bấm nút Lưu bên dưới để hoàn tất.
+            </div>
+          </div>
+          <div style="background: rgba(16, 185, 129, 0.2); border: 1px solid #10b981; border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 700; color: #34d399;">
+            READY
+          </div>
+        `;
+
+        btnSave.disabled = false;
+        btnReset.style.display = "inline-block";
+        showToast(`✅ Đã quét thẻ RFID [${epc}] thành công!`);
+
+      } catch (err) {
+        showToast(`❌ Lỗi kiểm tra mã thẻ: ${err.message}`, false);
+      }
+    }
+
+    function resetRfidScan() {
+      currentEnrollingEquipment.epc = "";
+      const inp = document.getElementById("eqRfidLiveInput");
+      if (inp) inp.value = "";
+      const box = document.getElementById("rfidScanResultBox");
+      if (box) box.style.display = "none";
+      const btnSave = document.getElementById("btnSaveEquipment");
+      if (btnSave) {
+        btnSave.disabled = true;
+        btnSave.textContent = "💾 Xác Nhận & Lưu Vào Database";
+      }
+      const btnReset = document.getElementById("btnResetRfid");
+      if (btnReset) btnReset.style.display = "none";
+      if (inp) inp.focus();
+    }
+
+    async function submitEquipmentEnroll() {
+      if (!currentEnrollingEquipment.epc) {
+        showToast("⚠️ Bắt buộc phải quét thẻ RFID trước khi lưu thiết bị!", false);
+        return;
+      }
+
+      const btn = document.getElementById("btnSaveEquipment");
+      btn.disabled = true;
+      btn.textContent = "💾 Đang lưu vào cơ sở dữ liệu...";
+
+      const payload = {
+        epc: currentEnrollingEquipment.epc,
+        name: currentEnrollingEquipment.name,
+        type: currentEnrollingEquipment.type,
+        lectureHallId: currentEnrollingEquipment.lectureHallId,
+        room: currentEnrollingEquipment.room || null
+      };
+      if (currentEnrollingEquipment.notes) {
+        payload.notes = currentEnrollingEquipment.notes;
+      }
+
+      try {
+        const res = await fetch(`${getApiUrl()}/equipments`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.message || "Lỗi lưu thiết bị");
+        }
+
+        // Thành công! Chuyển sang Bước 3
+        document.getElementById("eqEnrollStep1").style.display = "none";
+        document.getElementById("eqEnrollStep2").style.display = "none";
+        document.getElementById("eqEnrollStep3").style.display = "block";
+
+        document.getElementById("eqStepIndicator1").className = "step-item done";
+        document.getElementById("eqStepIndicator2").className = "step-item done";
+        document.getElementById("eqStepIndicator3").className = "step-item active";
+
+        const roomText = data.room ? `Phòng ${escapeHtml(data.room)}` : "Dùng chung tòa";
+        document.getElementById("eqEnrollSuccessDetail").innerHTML = `
+          Thiết bị: <strong style="color: #fff;">${escapeHtml(data.name)}</strong> (${escapeHtml(data.type)})<br>
+          Mã Thẻ RFID / EPC: <span class="code-tag" style="font-size: 14px;">${escapeHtml(data.epc)}</span><br>
+          Vị trí: <span style="color: var(--accent-blue); font-weight: 600;">${roomText}</span>
+        `;
+
+        showToast(`🎉 Đã thêm thiết bị ${data.name} [${data.epc}] thành công!`);
+        loadEquipments();
+
+      } catch (err) {
+        showToast(`❌ ${err.message}`, false);
+        btn.disabled = false;
+        btn.textContent = "💾 Xác Nhận & Lưu Vào Database";
+      }
+    }
+
+    function resetEquipmentEnrollForm() {
+      openEnrollEquipmentModal();
+    }
+
+    function handleDeleteEquipment(id, name, epc) {
+      openConfirmDeleteModal(
+        "Xác Nhận Xóa Thiết Bị",
+        `Xác nhận xóa thiết bị "${name}" [${epc}] khỏi cơ sở dữ liệu?`,
+        async () => {
+          try {
+            const res = await fetch(`${getApiUrl()}/equipments/${id}`, {
+              method: "DELETE"
+            });
+            if (!res.ok) throw new Error("Lỗi khi xóa thiết bị khỏi hệ thống");
+            showToast(`🗑️ Đã xóa thiết bị: ${name}`);
+            loadEquipments();
+          } catch (err) {
+            showToast(`❌ ${err.message}`, false);
+          }
+        }
+      );
+    }
+
+    // ==========================================
+    // 4. QUẢN LÝ LỊCH SỬ GIAO DỊCH
+    // ==========================================
+    let allTransactionsCache = [];
+    let autoRefreshTxTimer = null;
+
+    async function loadTransactions() {
+      const tbody = document.getElementById("transactionTableBody");
+      try {
+        const res = await fetch(`${getApiUrl()}/transactions`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        allTransactionsCache = data || [];
+        renderTransactions(allTransactionsCache);
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--accent-red);">Không thể tải dữ liệu giao dịch (${err.message}).</td></tr>`;
+      }
+    }
+
+    function renderTransactions(data) {
+      const tbody = document.getElementById("transactionTableBody");
+      document.getElementById("countTransactions").textContent = `${data.length} giao dịch`;
+
+      if (!data || data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">Không tìm thấy giao dịch nào.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = data.map(tx => {
+        const teacherName = tx.teacher ? `${tx.teacher.name} (${tx.teacher.employeeCode})` : (tx.teacherId ? tx.teacherId.slice(0, 8) + '...' : '-');
+        const timeStr = tx.createdAt ? new Date(tx.createdAt).toLocaleString('vi-VN') : '-';
+        const hallName = tx.lectureHall ? `${tx.lectureHall.name} (${tx.lectureHall.code})` : '-';
+
+        let statusClass = "pill-borrowed";
+        let statusText = "Đang mượn";
+        let actionBtn = "";
+
+        if (tx.status === "active") {
+          statusClass = "pill-borrowed";
+          statusText = "🔴 Đang mượn";
+          actionBtn = `<button class="btn-sm btn-delete" onclick="handleCancelTransaction('${tx.id}', '${escapeHtml(teacherName)}')">❌ Hủy Phiếu</button>`;
+        } else if (tx.status === "completed") {
+          statusClass = "pill-available";
+          statusText = "🟢 Hoàn tất";
+          actionBtn = `<span style="color: var(--text-muted); font-size: 11px;">-</span>`;
+        } else if (tx.status === "cancelled") {
+          statusClass = "pill-inactive";
+          statusText = "⚪ Đã hủy";
+          actionBtn = `<span style="color: var(--text-muted); font-size: 11px;">-</span>`;
+        }
+
+        const itemsSummary = (tx.items || []).map(it => {
+          const eqName = it.equipment ? it.equipment.name : (it.equipmentId ? it.equipmentId.slice(0, 8) : 'Thiết bị');
+          const eqEpc = it.equipment ? it.equipment.epc : '';
+          const roomTag = it.equipment && it.equipment.room ? ` [P${it.equipment.room}]` : '';
+
+          let itColor = "#a7f3d0";
+          let label = it.itemStatus ? it.itemStatus.toUpperCase() : "ITEM";
+
+          if (label === "BORROWED") {
+            itColor = "#93c5fd";
+          } else if (label === "RETURNED") {
+            itColor = "#34d399";
+          } else if (label === "MISSING") {
+            itColor = "#fca5a5";
+          } else if (label === "WRONG") {
+            itColor = "#fde047";
+          }
+
+          return `<div style="font-size: 11px; margin-bottom: 3px; color: ${itColor}; line-height: 1.4;">
+            <strong>[${escapeHtml(label)}]</strong> ${escapeHtml(eqName)}${escapeHtml(roomTag)} <span style="opacity: 0.75;">(${escapeHtml(eqEpc)})</span>
+          </div>`;
+        }).join("");
+
+        return `
+          <tr>
+            <td><span class="code-tag">${tx.id ? tx.id.slice(0, 8) + '...' : '-'}</span></td>
+            <td><strong>${escapeHtml(teacherName)}</strong></td>
+            <td><span style="font-weight: 700; color: var(--accent-blue);">${escapeHtml(tx.type ? tx.type.toUpperCase() : "BORROW")}</span></td>
+            <td><span style="color: #cbd5e1; font-size: 12px;">${escapeHtml(hallName)}</span></td>
+            <td style="font-size: 12px; color: var(--text-muted);">${timeStr}</td>
+            <td><span class="status-pill ${statusClass}">${statusText}</span></td>
+            <td>${itemsSummary || '<span style="color: var(--text-muted);">-</span>'}</td>
+            <td style="text-align: center;">${actionBtn}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function filterTransactions() {
+      const query = (document.getElementById("transactionSearchInput").value || "").trim().toLowerCase();
+      const statusFilter = (document.getElementById("filterTransactionStatus").value || "").trim().toLowerCase();
+
+      let filtered = allTransactionsCache;
+      if (statusFilter) {
+        filtered = filtered.filter(tx => (tx.status || "").toLowerCase() === statusFilter);
+      }
+      if (query) {
+        filtered = filtered.filter(tx => {
+          const tName = tx.teacher ? (tx.teacher.name + " " + tx.teacher.employeeCode) : "";
+          const hName = tx.lectureHall ? (tx.lectureHall.name + " " + tx.lectureHall.code) : "";
+          const txId = tx.id || "";
+          const itemsText = (tx.items || []).map(it => (it.equipment ? (it.equipment.name + " " + it.equipment.epc + " " + (it.equipment.room || "")) : "")).join(" ");
+          const combined = `${tName} ${hName} ${txId} ${itemsText}`.toLowerCase();
+          return combined.includes(query);
+        });
+      }
+      renderTransactions(filtered);
+    }
+
+    async function handleCancelTransaction(id, teacherName) {
+      if (!confirm(`Xác nhận HỦY phiếu mượn này của giáo viên "${teacherName}"?\n(Toàn bộ thiết bị trong phiếu sẽ lập tức được hoàn về trạng thái SẴN SÀNG trong Database).`)) return;
+
+      try {
+        const res = await fetch(`${getApiUrl()}/transactions/${id}/cancel`, {
+          method: "DELETE"
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.message || "Lỗi khi hủy giao dịch");
+        }
+        showToast(`✅ Đã hủy phiếu mượn thành công! Thiết bị đã sẵn sàng.`);
+        await loadTransactions();
+        if (typeof loadTeachers === "function") loadTeachers();
+        if (typeof loadEquipments === "function") loadEquipments();
+      } catch (err) {
+        showToast(`❌ ${err.message}`, false);
+      }
+    }
+
+    function toggleAutoRefreshTx(enabled) {
+      const label = document.getElementById("autoRefreshLabel");
+      if (enabled) {
+        label.textContent = "⚡ Live reload (5s): Đang bật";
+        label.style.color = "var(--accent-green)";
+        if (autoRefreshTxTimer) clearInterval(autoRefreshTxTimer);
+        autoRefreshTxTimer = setInterval(() => {
+          loadTransactions();
+        }, 5000);
+      } else {
+        label.textContent = "⚡ Live reload (5s)";
+        label.style.color = "var(--text-muted)";
+        if (autoRefreshTxTimer) {
+          clearInterval(autoRefreshTxTimer);
+          autoRefreshTxTimer = null;
+        }
+      }
+    }
+
+    function escapeHtml(str) {
+      if (!str) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    // Khởi tạo khi mở trang
+    window.onload = async () => {
+      await checkHealth();
+      await loadLectureHallsForSelect();
+      loadTeachers();
+    };
+  </script>
+</body>
+</html>
