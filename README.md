@@ -7,60 +7,79 @@ Hệ thống quản lý mượn/trả thiết bị giảng dạy thông minh ứ
 ## 📂 Cấu trúc Thư mục Dự án
 
 ```
-datn/
-├── backend/                  # Máy chủ REST API NestJS + TypeORM + PostgreSQL
+Edge_kiosk/
+├── backend/                          # Máy chủ REST API NestJS + TypeORM + PostgreSQL
 │   ├── src/
-│   │   ├── admins/           # Quản trị viên kỹ thuật (admin1, admin2) - Không FK
-│   │   ├── lecture-halls/    # Giảng đường lưu trữ (GDA, GDB, GDC)
-│   │   ├── managers/         # Cán bộ quản lý tại từng giảng đường (CB001, CB002, CB003)
-│   │   ├── teachers/         # Danh mục giáo viên mượn thiết bị
-│   │   ├── equipments/       # Danh mục thiết bị lưu trữ cố định theo giảng đường
-│   │   └── transactions/     # Giao dịch mượn/trả & đối soát thiết bị
+│   │   ├── admins/                   # Quản trị viên kỹ thuật (admin1, admin2)
+│   │   ├── super-managers/           # Quản lý tổng hệ thống Web Admin
+│   │   ├── lecture-halls/            # Giảng đường lưu trữ (GDA, GDB, GDC, D9, B1...)
+│   │   ├── managers/                 # Cán bộ quản lý / Master Key tại từng giảng đường
+│   │   ├── teachers/                 # Danh mục giáo viên & đăng ký khuôn mặt
+│   │   ├── equipments/               # Danh mục thiết bị gắn thẻ RFID theo giảng đường
+│   │   └── transactions/             # Giao dịch mượn/trả & đối soát thiết bị
 │   └── ...
 │
-├── kiosk/                    # Ứng dụng Kiosk chạy tại biên (Jetson Nano)
-│   ├── ui_module/
-│   │   └── kiosk_app.py      # Giao diện chính Kiosk (PyQt5 + Camera + RFID)
-│   ├── ai_module/src/
-│   │   ├── face_engine.py    # Engine nhận diện khuôn mặt ResNet 128D & tìm kiếm ma trận
-│   │   ├── enroll_teacher.py # Chụp & đăng ký vector khuôn mặt giáo viên mới
-│   │   ├── extract_celeba_db.py # Trích xuất 1000 vector CelebA vào cơ sở dữ liệu
-│   │   ├── test_camera.py    # Kiểm tra phần cứng camera
-│   │   └── test_celeba_match.py # Kiểm tra đối soát khuôn mặt trên Jetson
-│   ├── iot_core/
-│   │   ├── bin/rfid_reader_c # Binary C driver đọc thẻ RFID PN532 qua I2C
-│   │   ├── src/main.c        # Mã nguồn C tầng thấp giao tiếp phần cứng I2C
-│   │   ├── src/pn532_i2c.c   # Thư viện giao tiếp PN532
-│   │   └── src/rfid_service.py # Dịch vụ đọc thẻ Python + chống đọc lặp (Debounce)
-│   ├── data/teachers/        # Cơ sở dữ liệu vector khuôn mặt (teachers_db.npz)
-│   ├── api_client.py         # Client gọi REST API Backend
-│   ├── config.py             # Cấu hình tập trung (IP Backend, Camera, Ngưỡng AI)
-│   ├── scan_face_teacher.py  # Công cụ quét khuôn mặt giáo viên phục vụ quản trị
-│   └── scan_rfid_equipment.py# Công cụ quét mã thẻ RFID thiết bị phục vụ quản trị
+├── kiosk/                            # Ứng dụng Kiosk chạy tại biên (Jetson Nano)
+│   ├── main.py                       # Entry point khởi chạy giao diện Kiosk
+│   ├── core/                         # Dịch vụ lõi: cấu hình, API client, SQLite WAL & SyncWorker
+│   │   ├── config.py                 # Cấu hình tập trung (IP Backend, Camera, Ngưỡng AI, RFID)
+│   │   ├── api_client.py             # Client gọi REST API Backend
+│   │   ├── offline_store.py          # Bộ đệm Offline SQLite WAL + Outbox Sync Queue
+│   │   └── data_manager.py           # Điều phối Offline-First & tiến trình đồng bộ nền FIFO
+│   ├── ai/                           # Module Edge AI nhận diện khuôn mặt
+│   │   ├── face_engine.py            # Engine ResNet 128D & tìm kiếm ma trận NumPy
+│   │   ├── enroll_from_image.py      # Trích xuất vector từ ảnh (gọi từ Backend Web Admin)
+│   │   ├── remove_teacher_embedding.py # Gỡ bỏ vector giáo viên khỏi teachers_db.npz
+│   │   └── enroll_teacher.py         # Script đăng ký khuôn mặt qua camera (CLI cũ)
+│   ├── iot/                          # Module IoT đọc thẻ RFID PN532 qua I2C
+│   │   ├── Makefile                  # Build driver C cho Jetson Nano / Linux
+│   │   ├── include/pn532_i2c.h       # Header giao tiếp PN532 I2C
+│   │   ├── src/                      # Mã nguồn C tầng thấp (main.c, pn532_i2c.c)
+│   │   └── rfid_service.py           # Dịch vụ đọc thẻ Python + Debounce + Fallback giả lập
+│   ├── ui/                           # Giao diện cảm ứng PyQt5
+│   │   └── kiosk_app.py              # Màn hình Kiosk chính (Camera + RFID song song)
+│   ├── cli/                          # Công cụ terminal cho quản trị viên
+│   │   ├── scan_face_teacher.py      # Quét khuôn mặt giáo viên qua webcam
+│   │   └── scan_rfid_equipment.py    # Quét mã thẻ RFID cho thiết bị mới
+│   ├── data/                         # Dữ liệu runtime (SQLite DB, teachers_db.npz)
+│   │   └── teachers/                 # Vector khuôn mặt giáo viên
+│   └── tests/                        # Kiểm thử Kiosk
+│       ├── test_offline_sync.py      # Unit test & Live E2E cho OfflineStore + SyncWorker
+│       ├── test_camera.py            # Kiểm tra phần cứng camera
+│       └── test_celeba_match.py      # Kiểm tra đối soát khuôn mặt trên Jetson
 │
-├── web_admin/                # Giao diện quản trị Web (Dashboard, thêm giáo viên/thiết bị)
+├── web_admin/                        # Giao diện quản trị Web
 │   └── index.html
 │
-├── dataset/                  # Tập dữ liệu ảnh kiểm thử (CelebA, LFW)
-│   ├── celeba_faces/         # 1000 ảnh khuôn mặt CelebA
-│   └── lfw_faces/            # 1000 ảnh khuôn mặt LFW
+├── scripts/                          # Toàn bộ shell script vận hành & quản trị
+│   ├── start_kiosk_jetson.sh         # Khởi chạy Kiosk trực tiếp trên Jetson Nano
+│   ├── sync_and_run.sh               # Đồng bộ mã nguồn sang Jetson Nano qua SSH
+│   ├── open_admin.sh                 # Mở trang Web Admin trên trình duyệt
+│   ├── manage_teachers.sh            # Quản lý giáo viên (CRUD + quét mặt) qua Terminal
+│   ├── manage_equipments.sh          # Quản lý thiết bị (CRUD + quét RFID) qua Terminal
+│   ├── set_master_key.sh             # Gán/xem/xóa thẻ Master Key cho tòa nhà
+│   └── scan_master_key.sh            # Quét trực tiếp thẻ PN532 để gán Master Key
 │
-├── docs/                     # Tài liệu & Báo cáo đề tài
-│   ├── demo.txt              # Kế hoạch triển khai dự án
-│   ├── tuan2.txt             # Dàn ý báo cáo module nhận diện khuôn mặt
-│   ├── baocao_test_celeba.txt# Báo cáo độ chính xác thuật toán trên tập CelebA
-│   └── baocao_test_thuattoan.txt # Báo cáo độ chính xác trên tập LFW
+├── tools/                            # Công cụ Python hỗ trợ quản trị & benchmark
+│   ├── admin/
+│   │   ├── set_master_key.py         # Logic cài đặt Master Key theo giảng đường
+│   │   └── scan_master_key.py        # Quét thẻ PN532 gán Master Key
+│   └── benchmark/                    # Công cụ tải dataset & đo độ chính xác AI
+│       ├── test_accuracy.py          # Benchmark tốc độ & độ chính xác phát hiện mặt
+│       ├── download_celeba.py        # Tải tập ảnh CelebA từ Hugging Face
+│       ├── download_lfw.py           # Tải tập ảnh LFW từ Hugging Face
+│       ├── extract_celeba_db.py      # Trích xuất vector CelebA vào DB
+│       └── clean_and_rebuild_real_db.py # Tái tạo teachers_db.npz từ CelebA + DB
 │
-├── tools/                    # Công cụ hỗ trợ & Benchmark kiểm thử
-│   ├── test_accuracy.py      # Benchmark đo độ chính xác và tốc độ nhận diện
-│   ├── download_celeba.py    # Script tải tập ảnh CelebA từ Hugging Face
-│   └── download_lfw.py       # Script tải tập ảnh LFW từ Hugging Face
+├── dataset/                          # Tập dữ liệu ảnh kiểm thử (CelebA, LFW)
+│   ├── celeba_faces/                 # 1000 ảnh khuôn mặt CelebA
+│   └── lfw_faces/                    # 1000 ảnh khuôn mặt LFW
 │
-├── manage_teachers.sh        # Quản lý giáo viên (Thêm, sửa, xóa, quét mặt) qua Terminal
-├── manage_equipments.sh      # Quản lý thiết bị (Thêm, gán mã RFID) qua Terminal
-├── open_admin.sh             # Mở trang Web Admin trên trình duyệt
-├── start_kiosk_jetson.sh     # Script khởi chạy Kiosk trực tiếp trên Jetson Nano
-└── sync_and_run.sh           # Script đồng bộ mã nguồn sang Jetson Nano qua SSH
+└── docs/                             # Tài liệu & Báo cáo đề tài
+    ├── demo.txt                      # Kế hoạch triển khai dự án
+    ├── tuan2.txt                     # Dàn ý báo cáo module nhận diện khuôn mặt
+    ├── baocao_test_celeba.txt        # Báo cáo độ chính xác thuật toán trên tập CelebA
+    └── baocao_test_thuattoan.txt     # Báo cáo độ chính xác trên tập LFW
 ```
 
 ---
@@ -79,16 +98,21 @@ npm run start:prod
 ### 2. Khởi chạy Giao diện Kiosk trên Jetson Nano
 Chạy trực tiếp trên Jetson Nano:
 ```bash
-./start_kiosk_jetson.sh
+./scripts/start_kiosk_jetson.sh
 ```
 
 Hoặc đồng bộ mã nguồn từ máy tính sang Jetson và kích hoạt:
 ```bash
-./sync_and_run.sh "./start_kiosk_jetson.sh"
+./scripts/sync_and_run.sh "./scripts/start_kiosk_jetson.sh"
 ```
 
-### 3. Quản lý Dữ liệu
-- **Giao diện Web Admin:** Chạy `./open_admin.sh` để mở Dashboard trên trình duyệt.
-- **Quản lý Giáo viên (Terminal):** `./manage_teachers.sh`
-- **Quản lý Thiết bị (Terminal):** `./manage_equipments.sh`
+### 3. Quản lý Dữ liệu & Master Key
+- **Giao diện Web Admin:** `./scripts/open_admin.sh`
+- **Quản lý Giáo viên (Terminal):** `./scripts/manage_teachers.sh`
+- **Quản lý Thiết bị (Terminal):** `./scripts/manage_equipments.sh`
+- **Cài đặt / Quét Master Key:** `./scripts/set_master_key.sh` hoặc `./scripts/scan_master_key.sh`
 
+### 4. Kiểm thử Offline & Đồng bộ Kiosk
+```bash
+python3 kiosk/tests/test_offline_sync.py
+```

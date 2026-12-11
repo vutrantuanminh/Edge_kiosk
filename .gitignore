@@ -49,6 +49,8 @@ backend.log
 # Kiosk runtime data, SQLite offline store & biometric face cache
 kiosk/data/*.db*
 kiosk/data/teachers/*
-kiosk/iot_core/bin/
+!kiosk/data/teachers/.gitkeep
+kiosk/iot/bin/
+kiosk/iot/build/
 *.o
 

@@ -1,0 +1,1 @@
+"""Edge Kiosk application package."""

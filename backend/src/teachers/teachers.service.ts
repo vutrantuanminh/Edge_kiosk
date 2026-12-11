@@ -251,9 +251,9 @@ export class TeachersService {
     try {
       const pythonBin = this.getPythonBin();
       const scriptCandidates = [
-        path.resolve(process.cwd(), '../kiosk/remove_teacher_embedding.py'),
-        path.resolve(process.cwd(), 'kiosk/remove_teacher_embedding.py'),
-        '/home/oc/Downloads/datn/kiosk/remove_teacher_embedding.py',
+        path.resolve(process.cwd(), '../kiosk/ai/remove_teacher_embedding.py'),
+        path.resolve(process.cwd(), 'kiosk/ai/remove_teacher_embedding.py'),
+        '/home/oc/Downloads/datn/kiosk/ai/remove_teacher_embedding.py',
       ];
       let removeScript = '';
       for (const s of scriptCandidates) {
@@ -328,14 +328,14 @@ export class TeachersService {
 
   private getEnrollScriptPath(): string {
     const candidates = [
-      path.resolve(process.cwd(), '../kiosk/enroll_from_image.py'),
-      path.resolve(process.cwd(), 'kiosk/enroll_from_image.py'),
-      '/home/oc/Downloads/datn/kiosk/enroll_from_image.py',
+      path.resolve(process.cwd(), '../kiosk/ai/enroll_from_image.py'),
+      path.resolve(process.cwd(), 'kiosk/ai/enroll_from_image.py'),
+      '/home/oc/Downloads/datn/kiosk/ai/enroll_from_image.py',
     ];
     for (const c of candidates) {
       if (fs.existsSync(c)) return c;
     }
-    throw new BadRequestException('Không tìm thấy kịch bản AI kiosk/enroll_from_image.py.');
+    throw new BadRequestException('Không tìm thấy kịch bản AI kiosk/ai/enroll_from_image.py.');
   }
 
   /**

@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, ConflictException, BadRequestException }
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import * as fs from 'fs';
+import * as path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { Equipment, EquipmentStatus } from './equipment.entity.js';
@@ -151,7 +152,12 @@ export class EquipmentsService {
   }
 
   async scanRfidHardware(): Promise<{ success: boolean; epc?: string; message: string }> {
-    const cBinPath = '/home/oc/Downloads/datn/kiosk/iot_core/bin/rfid_reader_c';
+    const cBinCandidates = [
+      path.resolve(process.cwd(), '../kiosk/iot/bin/rfid_reader_c'),
+      path.resolve(process.cwd(), 'kiosk/iot/bin/rfid_reader_c'),
+      '/home/oc/Downloads/datn/kiosk/iot/bin/rfid_reader_c',
+    ];
+    const cBinPath = cBinCandidates.find((p) => fs.existsSync(p)) ?? cBinCandidates[0];
     if (fs.existsSync('/dev/i2c-1') && fs.existsSync(cBinPath)) {
       try {
         const { stdout } = await execFileAsync(cBinPath, [], { timeout: 15000 });
