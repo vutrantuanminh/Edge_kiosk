@@ -1,0 +1,11 @@
+{
+  "include": [
+    "kiosk",
+    "tools"
+  ],
+  "extraPaths": [
+    "kiosk"
+  ],
+  "pythonVersion": "3.12",
+  "typeCheckingMode": "basic"
+}

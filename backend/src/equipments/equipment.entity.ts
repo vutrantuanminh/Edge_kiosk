@@ -69,6 +69,16 @@ export class Equipment {
   @Column({ type: 'text', nullable: true })
   notes: string | null;
 
+  /** Thông tin báo cáo sự cố (hỏng / mất) từ Kiosk */
+  @Column({ name: 'reported_by', type: 'varchar', length: 150, nullable: true })
+  reportedBy: string | null;
+
+  @Column({ name: 'reported_at', type: 'timestamptz', nullable: true })
+  reportedAt: Date | null;
+
+  @Column({ name: 'report_reason', type: 'text', nullable: true })
+  reportReason: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 

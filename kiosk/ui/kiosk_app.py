@@ -23,12 +23,17 @@ if KIOSK_ROOT not in sys.path:
 
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QLabel, QVBoxLayout, QWidget,
-    QHBoxLayout, QFrame, QPushButton, QLineEdit, QComboBox,
+    QHBoxLayout, QFrame, QPushButton, QComboBox,
     QTextEdit, QTableWidget, QTableWidgetItem, QHeaderView,
-    QMessageBox, QStackedWidget
+    QMessageBox, QStackedWidget, QScrollArea, QDialog
 )
-from PyQt5.QtCore import Qt, QTimer, QThread, pyqtSignal, QObject
+from PyQt5.QtCore import Qt, QTimer, QThread, pyqtSignal, QObject, QLibraryInfo
 from PyQt5.QtGui import QImage, QPixmap, QFont, QColor
+
+# Tránh xung đột plugin Qt 'xcb' do opencv-python ghi đè QT_QPA_PLATFORM_PLUGIN_PATH
+_qt_plugin_path = QLibraryInfo.location(QLibraryInfo.PluginsPath)
+if _qt_plugin_path and os.path.isdir(_qt_plugin_path):
+    os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = _qt_plugin_path
 
 from core.config import (
     SCAN_TIMEOUT, RECOGNITION_TOLERANCE, DEMO_TAGS,
@@ -36,7 +41,7 @@ from core.config import (
     USE_CSI_CAMERA, get_jetson_csi_pipeline, IS_JETSON
 )
 from core.api_client import KioskAPIClient, BackendAPIError
-from core.offline_store import OfflineStore, OfflineBusinessError
+from core.offline_store import OfflineStore, OfflineBusinessError, utc_now_iso
 from core.data_manager import KioskDataManager
 from ai.face_engine import FaceEngine
 from iot.rfid_service import RFIDService
@@ -68,6 +73,17 @@ class KioskState:
     MANAGER_ADD_EQUIPMENT = 4
     MANAGER_EDIT_EQUIPMENT = 5
     MANAGER_VIEW_HISTORY = 6
+    MANAGER_INCIDENTS = 7
+
+
+class ClickableFrame(QFrame):
+    """QFrame ho tro bat su kien cham/click tren man hinh cam ung."""
+    clicked = pyqtSignal()
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.clicked.emit()
+        super().mousePressEvent(event)
 
 
 # ==============================================================================
@@ -273,7 +289,12 @@ class RFIDThread(QThread):
 # GIAO DIEN CHINH KIOSK (LIGHT THEME, TOUCHSCREEN, SONG SONG MAT + RFID)
 # ==============================================================================
 class KioskUI(QMainWindow):
-    def __init__(self):
+    def __init__(
+        self,
+        api_client: Optional[KioskAPIClient] = None,
+        offline_store: Optional[OfflineStore] = None,
+        data_manager: Optional[KioskDataManager] = None,
+    ):
         super().__init__()
         self.setWindowTitle("Kiosk Muon Tra Thiet Bi")
         self.setGeometry(0, 0, 1024, 600)
@@ -288,9 +309,9 @@ class KioskUI(QMainWindow):
         """)
 
         # Khoi tao API Client, SQLite OfflineStore & DataManager
-        self.api_client = KioskAPIClient()
-        self.offline_store = OfflineStore()
-        self.data_manager = KioskDataManager(
+        self.api_client = api_client or KioskAPIClient()
+        self.offline_store = offline_store or OfflineStore()
+        self.data_manager = data_manager or KioskDataManager(
             api_client=self.api_client,
             store=self.offline_store,
             hall_code=KIOSK_HALL_CODE,
@@ -314,6 +335,9 @@ class KioskUI(QMainWindow):
         self.auto_mode = ""  # "", "MUON", "TRA"
         self.scanned_equipments: List[Dict[str, Any]] = []
         self.expected_borrow_items: List[Dict[str, Any]] = []
+        self.reported_incidents: Dict[str, Dict[str, Any]] = {}
+        self._return_item_source: Dict[str, str] = {}
+        self._incident_list_data: List[Dict[str, Any]] = []
         self._face_lookup_seq = 0
         self._tx_in_flight = False
         self._face_reload_lock = threading.Lock()
@@ -445,6 +469,7 @@ class KioskUI(QMainWindow):
         self._build_manager_add_page()
         self._build_manager_edit_page()
         self._build_manager_history_page()
+        self._build_manager_incidents_page()
 
         root.addLayout(body)
 
@@ -487,11 +512,11 @@ class KioskUI(QMainWindow):
 
     def _input_style(self) -> str:
         return """
-            QLineEdit, QComboBox {
+            QComboBox {
                 background-color: #ffffff; color: #111827;
                 border: 1px solid #9ca3af; border-radius: 4px; padding: 7px 10px;
             }
-            QLineEdit:focus, QComboBox:focus { border: 1px solid #1d4ed8; }
+            QComboBox:focus { border: 1px solid #1d4ed8; }
         """
 
     # 1. MAN HINH SONG SONG CHINH (UNIFIED_READY)
@@ -591,13 +616,31 @@ class KioskUI(QMainWindow):
 
         r_layout.addLayout(r_header)
 
+        self.items_stack = QStackedWidget()
+
         self.items_text = QTextEdit()
         self.items_text.setReadOnly(True)
         self.items_text.setFont(QFont("Arial", 11))
         self.items_text.setStyleSheet(
             "QTextEdit { background-color: #f9fafb; color: #1f2937; border: 1px solid #e5e7eb; border-radius: 4px; padding: 8px; }"
         )
-        r_layout.addWidget(self.items_text, stretch=1)
+        self.items_stack.addWidget(self.items_text)
+
+        self.return_scroll = QScrollArea()
+        self.return_scroll.setWidgetResizable(True)
+        self.return_scroll.setStyleSheet(
+            "QScrollArea { background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 4px; }"
+        )
+        self.return_list_container = QWidget()
+        self.return_list_container.setStyleSheet("background-color: #f9fafb;")
+        self.return_list_layout = QVBoxLayout(self.return_list_container)
+        self.return_list_layout.setContentsMargins(6, 6, 6, 6)
+        self.return_list_layout.setSpacing(6)
+        self.return_list_layout.addStretch(1)
+        self.return_scroll.setWidget(self.return_list_container)
+        self.items_stack.addWidget(self.return_scroll)
+
+        r_layout.addWidget(self.items_stack, stretch=1)
 
         layout.addWidget(rfid_card, stretch=1)
 
@@ -687,6 +730,16 @@ class KioskUI(QMainWindow):
         btn_hist.clicked.connect(self.open_manager_history)
         c_layout.addWidget(btn_hist)
 
+        btn_incidents = QPushButton("Thiết bị gặp sự cố (Hỏng / Mất)")
+        btn_incidents.setFont(QFont("Arial", 12, QFont.Bold))
+        btn_incidents.setMinimumHeight(52)
+        btn_incidents.setStyleSheet(
+            "QPushButton { background-color: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5; border-radius: 6px; padding: 8px 14px; }"
+            "QPushButton:pressed { background-color: #fee2e2; }"
+        )
+        btn_incidents.clicked.connect(self.open_manager_incidents)
+        c_layout.addWidget(btn_incidents)
+
         c_layout.addStretch(1)
         layout.addWidget(card, stretch=1)
 
@@ -717,9 +770,36 @@ class KioskUI(QMainWindow):
         title.setStyleSheet("color: #111827; border: none;")
         c_layout.addWidget(title)
 
+        filter_row = QHBoxLayout()
+        filter_row.setSpacing(6)
+
+        self.combo_list_filter_status = QComboBox()
+        self.combo_list_filter_status.addItems(["Tất cả TT", "Sẵn sàng", "Đang mượn", "Hỏng", "Bảo trì", "Mất"])
+        self.combo_list_filter_status.setFont(QFont("Arial", 9))
+        self.combo_list_filter_status.setStyleSheet(self._input_style())
+        self.combo_list_filter_status.currentIndexChanged.connect(self.load_equipment_list)
+        filter_row.addWidget(self.combo_list_filter_status)
+
+        self.combo_list_filter_type = QComboBox()
+        self.combo_list_filter_type.addItems(["Tất cả loại", "Microphone", "HDMI", "Remote", "Adapter", "Pointer", "Khác"])
+        self.combo_list_filter_type.setFont(QFont("Arial", 9))
+        self.combo_list_filter_type.setStyleSheet(self._input_style())
+        self.combo_list_filter_type.currentIndexChanged.connect(self.load_equipment_list)
+        filter_row.addWidget(self.combo_list_filter_type)
+
+        self.combo_list_sort = QComboBox()
+        self.combo_list_sort.addItems(["Sắp xếp: Tên A-Z", "Tên Z-A", "Trạng thái", "Loại thiết bị", "Phòng"])
+        self.combo_list_sort.setFont(QFont("Arial", 9))
+        self.combo_list_sort.setStyleSheet(self._input_style())
+        self.combo_list_sort.currentIndexChanged.connect(self.load_equipment_list)
+        filter_row.addWidget(self.combo_list_sort)
+
+        c_layout.addLayout(filter_row)
+
         self.equip_table = QTableWidget()
         self.equip_table.setColumnCount(5)
         self.equip_table.setHorizontalHeaderLabels(["Tên", "Loại", "Phòng", "Trạng thái", "EPC"])
+        self.equip_table.setSortingEnabled(True)
         self.equip_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
         self.equip_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
         self.equip_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
@@ -808,16 +888,17 @@ class KioskUI(QMainWindow):
         self.lbl_eq_epc.setWordWrap(True)
         c_layout.addWidget(self.lbl_eq_epc)
 
-        lbl_name = QLabel("Tên thiết bị:")
+        lbl_name = QLabel("Tên thiết bị (tự động tạo theo loại & phòng):")
         lbl_name.setFont(QFont("Arial", 10, QFont.Bold))
         lbl_name.setStyleSheet("color: #374151; border: none;")
         c_layout.addWidget(lbl_name)
 
-        self.input_eq_name = QLineEdit()
-        self.input_eq_name.setPlaceholderText("VD: Micro P101")
-        self.input_eq_name.setFont(QFont("Arial", 11))
-        self.input_eq_name.setStyleSheet(self._input_style())
-        c_layout.addWidget(self.input_eq_name)
+        self.lbl_add_name_preview = QLabel("Microphone #1")
+        self.lbl_add_name_preview.setFont(QFont("Arial", 12, QFont.Bold))
+        self.lbl_add_name_preview.setStyleSheet(
+            "background-color: #f3f4f6; color: #111827; border: 1px solid #d1d5db; border-radius: 4px; padding: 8px 10px;"
+        )
+        c_layout.addWidget(self.lbl_add_name_preview)
 
         row = QHBoxLayout()
         col1 = QVBoxLayout()
@@ -829,6 +910,7 @@ class KioskUI(QMainWindow):
         self.combo_eq_type.addItems(["Microphone", "Remote", "HDMI Cable", "Adapter", "Pointer", "Khác"])
         self.combo_eq_type.setFont(QFont("Arial", 11))
         self.combo_eq_type.setStyleSheet(self._input_style())
+        self.combo_eq_type.currentIndexChanged.connect(self._update_add_name_preview)
         col1.addWidget(self.combo_eq_type)
         row.addLayout(col1)
 
@@ -837,11 +919,12 @@ class KioskUI(QMainWindow):
         lbl_r.setFont(QFont("Arial", 10, QFont.Bold))
         lbl_r.setStyleSheet("color: #374151; border: none;")
         col2.addWidget(lbl_r)
-        self.input_eq_room = QLineEdit()
-        self.input_eq_room.setPlaceholderText("VD: 101")
-        self.input_eq_room.setFont(QFont("Arial", 11))
-        self.input_eq_room.setStyleSheet(self._input_style())
-        col2.addWidget(self.input_eq_room)
+        self.combo_eq_room = QComboBox()
+        self.combo_eq_room.addItems(["Dùng chung", "101", "102", "103", "104", "105", "201", "202", "203", "204", "205", "301", "302", "303", "304", "305"])
+        self.combo_eq_room.setFont(QFont("Arial", 11))
+        self.combo_eq_room.setStyleSheet(self._input_style())
+        self.combo_eq_room.currentIndexChanged.connect(self._update_add_name_preview)
+        col2.addWidget(self.combo_eq_room)
         row.addLayout(col2)
         c_layout.addLayout(row)
 
@@ -894,10 +977,12 @@ class KioskUI(QMainWindow):
         lbl_en.setStyleSheet("color: #374151; border: none;")
         c_layout.addWidget(lbl_en)
 
-        self.input_edit_name = QLineEdit()
-        self.input_edit_name.setFont(QFont("Arial", 11))
-        self.input_edit_name.setStyleSheet(self._input_style())
-        c_layout.addWidget(self.input_edit_name)
+        self.lbl_edit_name = QLabel("-")
+        self.lbl_edit_name.setFont(QFont("Arial", 12, QFont.Bold))
+        self.lbl_edit_name.setStyleSheet(
+            "background-color: #f3f4f6; color: #111827; border: 1px solid #d1d5db; border-radius: 4px; padding: 8px 10px;"
+        )
+        c_layout.addWidget(self.lbl_edit_name)
 
         row = QHBoxLayout()
         col1 = QVBoxLayout()
@@ -917,12 +1002,23 @@ class KioskUI(QMainWindow):
         lbl_r.setFont(QFont("Arial", 10, QFont.Bold))
         lbl_r.setStyleSheet("color: #374151; border: none;")
         col2.addWidget(lbl_r)
-        self.input_edit_room = QLineEdit()
-        self.input_edit_room.setFont(QFont("Arial", 11))
-        self.input_edit_room.setStyleSheet(self._input_style())
-        col2.addWidget(self.input_edit_room)
+        self.combo_edit_room = QComboBox()
+        self.combo_edit_room.addItems(["Dùng chung", "101", "102", "103", "104", "105", "201", "202", "203", "204", "205", "301", "302", "303", "304", "305"])
+        self.combo_edit_room.setFont(QFont("Arial", 11))
+        self.combo_edit_room.setStyleSheet(self._input_style())
+        col2.addWidget(self.combo_edit_room)
         row.addLayout(col2)
         c_layout.addLayout(row)
+
+        lbl_st = QLabel("Trạng thái:")
+        lbl_st.setFont(QFont("Arial", 10, QFont.Bold))
+        lbl_st.setStyleSheet("color: #374151; border: none;")
+        c_layout.addWidget(lbl_st)
+        self.combo_edit_status = QComboBox()
+        self.combo_edit_status.addItems(["Sẵn sàng", "Hỏng", "Bảo trì", "Mất"])
+        self.combo_edit_status.setFont(QFont("Arial", 11))
+        self.combo_edit_status.setStyleSheet(self._input_style())
+        c_layout.addWidget(self.combo_edit_status)
 
         c_layout.addStretch(1)
         layout.addWidget(card, stretch=1)
@@ -986,6 +1082,98 @@ class KioskUI(QMainWindow):
         btn_ref.setMinimumHeight(44)
         btn_ref.setStyleSheet(self._btn_style("primary"))
         btn_ref.clicked.connect(self.load_manager_history)
+        btn_row.addWidget(btn_ref)
+        layout.addLayout(btn_row)
+
+        self.right_stack.addWidget(page)
+
+    # 8. DANH SACH THIET BI GAP SU CO (HONG / MAT)
+    def _build_manager_incidents_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
+
+        card = QFrame()
+        card.setStyleSheet("QFrame { background-color: #ffffff; border: 1px solid #d1d5db; border-radius: 6px; }")
+        c_layout = QVBoxLayout(card)
+        c_layout.setContentsMargins(12, 12, 12, 12)
+        c_layout.setSpacing(8)
+
+        title = QLabel("Thiết bị gặp sự cố (Hỏng / Mất)")
+        title.setFont(QFont("Arial", 13, QFont.Bold))
+        title.setStyleSheet("color: #b91c1c; border: none;")
+        c_layout.addWidget(title)
+
+        inc_filter_row = QHBoxLayout()
+        inc_filter_row.setSpacing(6)
+
+        self.combo_inc_filter_status = QComboBox()
+        self.combo_inc_filter_status.addItems(["Tất cả sự cố", "Hỏng", "Mất"])
+        self.combo_inc_filter_status.setFont(QFont("Arial", 9))
+        self.combo_inc_filter_status.setStyleSheet(self._input_style())
+        self.combo_inc_filter_status.currentIndexChanged.connect(self.load_manager_incidents)
+        inc_filter_row.addWidget(self.combo_inc_filter_status)
+
+        self.combo_inc_filter_type = QComboBox()
+        self.combo_inc_filter_type.addItems(["Tất cả loại", "Microphone", "HDMI", "Remote", "Adapter", "Pointer", "Khác"])
+        self.combo_inc_filter_type.setFont(QFont("Arial", 9))
+        self.combo_inc_filter_type.setStyleSheet(self._input_style())
+        self.combo_inc_filter_type.currentIndexChanged.connect(self.load_manager_incidents)
+        inc_filter_row.addWidget(self.combo_inc_filter_type)
+
+        self.combo_inc_sort = QComboBox()
+        self.combo_inc_sort.addItems(["Mới nhất trước", "Cũ nhất trước", "Theo tình trạng", "Theo tên"])
+        self.combo_inc_sort.setFont(QFont("Arial", 9))
+        self.combo_inc_sort.setStyleSheet(self._input_style())
+        self.combo_inc_sort.currentIndexChanged.connect(self.load_manager_incidents)
+        inc_filter_row.addWidget(self.combo_inc_sort)
+
+        c_layout.addLayout(inc_filter_row)
+
+        self.incident_table = QTableWidget(0, 5)
+        self.incident_table.setHorizontalHeaderLabels(["Thiết bị", "Tình trạng", "Người báo", "Thời gian", "Ghi chú"])
+        self.incident_table.setSortingEnabled(True)
+        self.incident_table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.incident_table.setSelectionMode(QTableWidget.SingleSelection)
+        self.incident_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.incident_table.verticalHeader().setVisible(False)
+        self.incident_table.verticalHeader().setDefaultSectionSize(38)
+        self.incident_table.setFont(QFont("Arial", 9))
+        self.incident_table.setStyleSheet(
+            "QTableWidget { background-color: #ffffff; color: #1f2937; border: 1px solid #d1d5db; gridline-color: #e5e7eb; }"
+            "QHeaderView::section { background-color: #fef2f2; color: #7f1d1d; font-weight: bold; padding: 6px; border: 1px solid #fecaca; }"
+        )
+        hdr = self.incident_table.horizontalHeader()
+        hdr.setSectionResizeMode(0, QHeaderView.Stretch)
+        hdr.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        hdr.setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        hdr.setSectionResizeMode(3, QHeaderView.ResizeToContents)
+        hdr.setSectionResizeMode(4, QHeaderView.Stretch)
+        c_layout.addWidget(self.incident_table, stretch=1)
+
+        layout.addWidget(card, stretch=1)
+
+        btn_row = QHBoxLayout()
+        btn_back = QPushButton("Quay lại")
+        btn_back.setFont(QFont("Arial", 11, QFont.Bold))
+        btn_back.setMinimumHeight(44)
+        btn_back.setStyleSheet(self._btn_style("secondary"))
+        btn_back.clicked.connect(self.open_manager_menu)
+        btn_row.addWidget(btn_back)
+
+        btn_resolve = QPushButton("Đã sửa / Sẵn sàng")
+        btn_resolve.setFont(QFont("Arial", 11, QFont.Bold))
+        btn_resolve.setMinimumHeight(44)
+        btn_resolve.setStyleSheet(self._btn_style("success"))
+        btn_resolve.clicked.connect(self.resolve_selected_incident)
+        btn_row.addWidget(btn_resolve)
+
+        btn_ref = QPushButton("Làm mới")
+        btn_ref.setFont(QFont("Arial", 11, QFont.Bold))
+        btn_ref.setMinimumHeight(44)
+        btn_ref.setStyleSheet(self._btn_style("primary"))
+        btn_ref.clicked.connect(self.load_manager_incidents)
         btn_row.addWidget(btn_ref)
         layout.addLayout(btn_row)
 
@@ -1214,6 +1402,9 @@ class KioskUI(QMainWindow):
         if self.state != KioskState.UNIFIED_READY or not self.scanned_equipments:
             return
         popped = self.scanned_equipments.pop()
+        popped_epc = (popped.get("epc") or "").upper()
+        if popped_epc:
+            self._return_item_source.pop(popped_epc, None)
         self.status_bar.setText(f"Đã bỏ: {popped.get('name', popped.get('epc'))}.")
         self.refresh_unified_view()
         self._arm_session_timeout()
@@ -1266,6 +1457,8 @@ class KioskUI(QMainWindow):
                     return
 
             self.scanned_equipments.append(eq)
+            self._return_item_source[epc] = "rfid"
+            self.reported_incidents.pop(epc, None)
             self.status_bar.setText(f"Đã nhận: {eq.get('name')} ({epc}).")
             self.refresh_unified_view()
             self._arm_session_timeout()
@@ -1282,7 +1475,6 @@ class KioskUI(QMainWindow):
                 self.lbl_eq_epc.setText(f"Mã thẻ RFID: {epc}")
                 self.lbl_eq_epc.setStyleSheet("color: #15803d; border: none;")
                 self.status_bar.setText(f"Đã nhận thẻ {epc}.")
-                self.input_eq_name.setFocus()
             except Exception as e:
                 self.status_bar.setText(f"Lỗi kiểm tra thẻ: {e}")
             return
@@ -1310,6 +1502,8 @@ class KioskUI(QMainWindow):
         self.current_teacher = None
         self.scanned_equipments = []
         self.expected_borrow_items = []
+        self.reported_incidents = {}
+        self._return_item_source = {}
         self.auto_mode = ""
         self.face_failed = False
         self._offline_mode_uncertain = False
@@ -1375,24 +1569,12 @@ class KioskUI(QMainWindow):
             self.btn_retry_face.setEnabled(False)
 
         # Cap nhat danh sach thiet bi
-        lines: List[str] = []
         if self.auto_mode == "TRA" and self.expected_borrow_items:
-            scanned_epcs = {(eq.get("epc") or "").upper() for eq in self.scanned_equipments}
-            expected_epcs = {(exp.get("epc") or "").upper() for exp in self.expected_borrow_items}
-            lines.append("Danh sách cần trả:")
-            for exp in self.expected_borrow_items:
-                epc = (exp.get("epc") or "").upper()
-                tag = "[ĐÃ QUÉT]" if epc in scanned_epcs else "[CHƯA TRẢ]"
-                room = f" - P{exp.get('room')}" if exp.get("room") else ""
-                lines.append(f"{tag} {exp.get('name')}{room} ({epc})")
-
-            wrong = [eq for eq in self.scanned_equipments if (eq.get("epc") or "").upper() not in expected_epcs]
-            if wrong:
-                lines.append("")
-                lines.append("Ngoài lượt mượn:")
-                for w in wrong:
-                    lines.append(f"[NGOÀI DS] {w.get('name')} ({w.get('epc')})")
+            self.items_stack.setCurrentIndex(1)
+            self._rebuild_return_list()
         else:
+            self.items_stack.setCurrentIndex(0)
+            lines: List[str] = []
             if not self.scanned_equipments:
                 lines.append("Đưa thiết bị qua đầu đọc RFID.")
                 if not self.current_teacher:
@@ -1404,12 +1586,12 @@ class KioskUI(QMainWindow):
                 if not self.current_teacher:
                     lines.append("")
                     lines.append("Đang giữ danh sách, chờ nhận diện khuôn mặt.")
-
-        self.items_text.setPlainText("\n".join(lines))
+            self.items_text.setPlainText("\n".join(lines))
 
         # Nut thao tac
         has_items = len(self.scanned_equipments) > 0
-        has_any = (self.current_teacher is not None) or has_items or self.face_failed
+        has_incidents = (self.auto_mode == "TRA") and (len(self.reported_incidents) > 0)
+        has_any = (self.current_teacher is not None) or has_items or has_incidents or self.face_failed
         self.btn_remove_last.setEnabled(has_items and not self._tx_in_flight)
         self.btn_clear_session.setEnabled(has_any and not self._tx_in_flight)
 
@@ -1417,21 +1599,29 @@ class KioskUI(QMainWindow):
             self.btn_confirm.setText("Đang xử lý giao dịch...")
             self.btn_confirm.setStyleSheet(self._btn_style("primary"))
             self.btn_confirm.setEnabled(False)
-        elif self.current_teacher and self.auto_mode in ("MUON", "TRA") and has_items:
+        elif self.current_teacher and self.auto_mode in ("MUON", "TRA") and (has_items or has_incidents):
             if self.auto_mode == "MUON":
                 self.btn_confirm.setText(f"Xác nhận Mượn ({len(self.scanned_equipments)})")
                 self.btn_confirm.setStyleSheet(self._btn_style("success"))
             else:
-                self.btn_confirm.setText(f"Xác nhận Trả ({len(self.scanned_equipments)})")
+                if has_items and has_incidents:
+                    btn_lbl = f"Xác nhận Trả ({len(self.scanned_equipments)}) + Sự cố ({len(self.reported_incidents)})"
+                elif has_incidents:
+                    btn_lbl = f"Xác nhận Báo sự cố ({len(self.reported_incidents)})"
+                else:
+                    btn_lbl = f"Xác nhận Trả ({len(self.scanned_equipments)})"
+                self.btn_confirm.setText(btn_lbl)
                 self.btn_confirm.setStyleSheet(self._btn_style("primary"))
             self.btn_confirm.setEnabled(True)
         elif self.current_teacher and self.auto_mode == "":
             self.btn_confirm.setText("Đang kiểm tra trạng thái...")
             self.btn_confirm.setStyleSheet(self._btn_style("primary"))
             self.btn_confirm.setEnabled(False)
-        elif self.current_teacher and not has_items:
+        elif self.current_teacher and not (has_items or has_incidents):
             action = "mượn" if self.auto_mode == "MUON" else "trả"
-            self.btn_confirm.setText(f"Đưa thiết bị cần {action} vào đầu đọc")
+            self.btn_confirm.setText(
+                "Quét RFID hoặc chạm ✓ để trả" if self.auto_mode == "TRA" else f"Đưa thiết bị cần {action} vào đầu đọc"
+            )
             self.btn_confirm.setStyleSheet(self._btn_style("primary"))
             self.btn_confirm.setEnabled(False)
         elif has_items:
@@ -1444,6 +1634,246 @@ class KioskUI(QMainWindow):
             self.btn_confirm.setEnabled(False)
 
         self.right_stack.setCurrentIndex(KioskState.UNIFIED_READY)
+
+    def _rebuild_return_list(self):
+        while self.return_list_layout.count() > 0:
+            item = self.return_list_layout.takeAt(0)
+            w = item.widget()
+            if w is not None:
+                w.deleteLater()
+
+        scanned_epcs = {(eq.get("epc") or "").upper() for eq in self.scanned_equipments}
+        expected_epcs = {(exp.get("epc") or "").upper() for exp in self.expected_borrow_items}
+
+        hint_lbl = QLabel("Quét RFID hoặc chạm dấu ✓ bên phải để trả. Chạm vào dòng chưa trả để báo hỏng / mất:")
+        hint_lbl.setFont(QFont("Arial", 9))
+        hint_lbl.setStyleSheet("color: #4b5563; border: none; padding: 2px;")
+        hint_lbl.setWordWrap(True)
+        self.return_list_layout.addWidget(hint_lbl)
+
+        for exp in self.expected_borrow_items:
+            epc = (exp.get("epc") or "").upper()
+            room = f" - P{exp.get('room')}" if exp.get("room") else ""
+            eq_title = f"{exp.get('name', 'Thiết bị')}{room}"
+            is_returned = epc in scanned_epcs
+            incident = self.reported_incidents.get(epc)
+
+            row_frame = ClickableFrame()
+            row_frame.setMinimumHeight(56)
+            row_layout = QHBoxLayout(row_frame)
+            row_layout.setContentsMargins(10, 6, 8, 6)
+            row_layout.setSpacing(8)
+
+            info_col = QVBoxLayout()
+            info_col.setSpacing(2)
+
+            lbl_name = QLabel(eq_title)
+            lbl_name.setFont(QFont("Arial", 11, QFont.Bold))
+            lbl_sub = QLabel()
+            lbl_sub.setFont(QFont("Arial", 9))
+
+            if is_returned:
+                src = self._return_item_source.get(epc, "tick")
+                src_str = "Đã quét RFID" if src == "rfid" else "Đã tích chọn trả"
+                row_frame.setStyleSheet(
+                    "ClickableFrame { background-color: #dcfce7; border: 2px solid #16a34a; border-radius: 6px; }"
+                )
+                lbl_name.setStyleSheet("color: #14532d; border: none; background: transparent;")
+                lbl_sub.setText(f"{epc} • {src_str}")
+                lbl_sub.setStyleSheet("color: #166534; border: none; background: transparent;")
+            elif incident is not None:
+                is_damaged = incident.get("status") == "damaged"
+                st_label = "Báo hỏng" if is_damaged else "Báo mất"
+                reason = incident.get("reason") or st_label
+                if is_damaged:
+                    row_frame.setStyleSheet(
+                        "ClickableFrame { background-color: #fee2e2; border: 2px solid #dc2626; border-radius: 6px; }"
+                    )
+                    lbl_name.setStyleSheet("color: #7f1d1d; border: none; background: transparent;")
+                    lbl_sub.setStyleSheet("color: #991b1b; border: none; background: transparent;")
+                else:
+                    row_frame.setStyleSheet(
+                        "ClickableFrame { background-color: #fef3c7; border: 2px solid #d97706; border-radius: 6px; }"
+                    )
+                    lbl_name.setStyleSheet("color: #78350f; border: none; background: transparent;")
+                    lbl_sub.setStyleSheet("color: #92400e; border: none; background: transparent;")
+                lbl_sub.setText(f"{epc} • {st_label}: {reason} (Chạm để sửa)")
+                row_frame.setCursor(Qt.PointingHandCursor)
+                row_frame.clicked.connect(lambda _e=exp: self._open_incident_popup(_e))
+            else:
+                row_frame.setStyleSheet(
+                    "ClickableFrame { background-color: #ffffff; border: 1px solid #d1d5db; border-radius: 6px; }"
+                    "ClickableFrame:hover { background-color: #f3f4f6; }"
+                )
+                lbl_name.setStyleSheet("color: #111827; border: none; background: transparent;")
+                lbl_sub.setText(f"{epc} • Chưa trả (Chạm dòng để báo hỏng / mất)")
+                lbl_sub.setStyleSheet("color: #6b7280; border: none; background: transparent;")
+                row_frame.setCursor(Qt.PointingHandCursor)
+                row_frame.clicked.connect(lambda _e=exp: self._open_incident_popup(_e))
+
+            info_col.addWidget(lbl_name)
+            info_col.addWidget(lbl_sub)
+            row_layout.addLayout(info_col, stretch=1)
+
+            btn_tick = QPushButton("✓")
+            btn_tick.setFixedSize(44, 44)
+            btn_tick.setFont(QFont("Arial", 16, QFont.Bold))
+            btn_tick.setCursor(Qt.PointingHandCursor)
+            btn_tick.setEnabled(not self._tx_in_flight)
+            if is_returned:
+                btn_tick.setStyleSheet(
+                    "QPushButton { background-color: #16a34a; color: #ffffff; border: 2px solid #15803d; border-radius: 6px; }"
+                    "QPushButton:pressed { background-color: #15803d; }"
+                )
+                btn_tick.setToolTip("Bỏ chọn trả")
+            else:
+                btn_tick.setStyleSheet(
+                    "QPushButton { background-color: #f0fdf4; color: #16a34a; border: 2px solid #16a34a; border-radius: 6px; }"
+                    "QPushButton:pressed { background-color: #dcfce7; }"
+                )
+                btn_tick.setToolTip("Chạm để đánh dấu đã trả")
+            btn_tick.clicked.connect(lambda _checked=False, _e=exp: self._toggle_return_tick(_e))
+            row_layout.addWidget(btn_tick)
+
+            self.return_list_layout.addWidget(row_frame)
+
+        wrong = [eq for eq in self.scanned_equipments if (eq.get("epc") or "").upper() not in expected_epcs]
+        if wrong:
+            w_text = ", ".join([f"{w.get('name')} ({w.get('epc')})" for w in wrong])
+            w_lbl = QLabel(f"Ngoài lượt mượn: {w_text}")
+            w_lbl.setFont(QFont("Arial", 9, QFont.Bold))
+            w_lbl.setStyleSheet("color: #b45309; border: none; padding: 4px 2px;")
+            w_lbl.setWordWrap(True)
+            self.return_list_layout.addWidget(w_lbl)
+
+        self.return_list_layout.addStretch(1)
+
+    def _toggle_return_tick(self, eq: Dict[str, Any]):
+        if self.state != KioskState.UNIFIED_READY or self._tx_in_flight or self.auto_mode != "TRA":
+            return
+        epc = (eq.get("epc") or "").upper()
+        if not epc:
+            return
+
+        existing_idx = next(
+            (i for i, item in enumerate(self.scanned_equipments) if (item.get("epc") or "").upper() == epc),
+            -1,
+        )
+        if existing_idx >= 0:
+            self.scanned_equipments.pop(existing_idx)
+            self._return_item_source.pop(epc, None)
+            self.status_bar.setText(f"Đã bỏ chọn trả: {eq.get('name')} ({epc}).")
+        else:
+            self.scanned_equipments.append(dict(eq))
+            self._return_item_source[epc] = "tick"
+            self.reported_incidents.pop(epc, None)
+            self.status_bar.setText(f"Đã đánh dấu trả: {eq.get('name')} ({epc}).")
+
+        self.refresh_unified_view()
+        self._arm_session_timeout()
+
+    def _open_incident_popup(self, eq: Dict[str, Any]):
+        if self.state != KioskState.UNIFIED_READY or self._tx_in_flight or self.auto_mode != "TRA":
+            return
+        epc = (eq.get("epc") or "").upper()
+        if not epc:
+            return
+
+        self.session_timer.stop()
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Báo sự cố thiết bị")
+        dlg.setMinimumWidth(420)
+        dlg.setStyleSheet("QDialog { background-color: #ffffff; }")
+
+        v = QVBoxLayout(dlg)
+        v.setContentsMargins(18, 16, 18, 16)
+        v.setSpacing(10)
+
+        lbl_title = QLabel("Báo cáo thiết bị gặp sự cố")
+        lbl_title.setFont(QFont("Arial", 14, QFont.Bold))
+        lbl_title.setStyleSheet("color: #111827;")
+        v.addWidget(lbl_title)
+
+        room = f" - P{eq.get('room')}" if eq.get("room") else ""
+        lbl_eq = QLabel(f"Thiết bị: {eq.get('name', 'Thiết bị')}{room}\nMã thẻ RFID: {epc}")
+        lbl_eq.setFont(QFont("Arial", 11))
+        lbl_eq.setStyleSheet("color: #374151;")
+        v.addWidget(lbl_eq)
+
+        existing_inc = self.reported_incidents.get(epc)
+
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(8)
+
+        btn_damaged = QPushButton("Báo hỏng")
+        btn_damaged.setFont(QFont("Arial", 11, QFont.Bold))
+        btn_damaged.setMinimumHeight(46)
+        btn_damaged.setStyleSheet(self._btn_style("danger"))
+
+        btn_lost = QPushButton("Báo mất")
+        btn_lost.setFont(QFont("Arial", 11, QFont.Bold))
+        btn_lost.setMinimumHeight(46)
+        btn_lost.setStyleSheet(
+            "QPushButton { background-color: #d97706; color: #ffffff; border: 1px solid #b45309; border-radius: 6px; padding: 8px 14px; }"
+            "QPushButton:pressed { background-color: #b45309; }"
+        )
+
+        btn_row.addWidget(btn_damaged)
+        btn_row.addWidget(btn_lost)
+        v.addLayout(btn_row)
+
+        action_row = QHBoxLayout()
+        action_row.setSpacing(8)
+        if existing_inc is not None:
+            btn_clear = QPushButton("Hủy báo sự cố")
+            btn_clear.setFont(QFont("Arial", 10, QFont.Bold))
+            btn_clear.setMinimumHeight(40)
+            btn_clear.setStyleSheet(self._btn_style("secondary"))
+            action_row.addWidget(btn_clear)
+        else:
+            btn_clear = None
+
+        btn_cancel = QPushButton("Đóng")
+        btn_cancel.setFont(QFont("Arial", 10, QFont.Bold))
+        btn_cancel.setMinimumHeight(40)
+        btn_cancel.setStyleSheet(self._btn_style("secondary"))
+        action_row.addWidget(btn_cancel)
+        v.addLayout(action_row)
+
+        choice = {"action": None}
+
+        def _pick(act: str):
+            choice["action"] = act
+            dlg.accept()
+
+        btn_damaged.clicked.connect(lambda: _pick("damaged"))
+        btn_lost.clicked.connect(lambda: _pick("lost"))
+        if btn_clear is not None:
+            btn_clear.clicked.connect(lambda: _pick("clear"))
+        btn_cancel.clicked.connect(dlg.reject)
+
+        dlg.exec_()
+
+        act = choice["action"]
+        if act in ("damaged", "lost"):
+            reason = "Báo hỏng khi trả" if act == "damaged" else "Báo mất khi trả"
+            self.reported_incidents[epc] = {
+                "equipment": dict(eq),
+                "status": act,
+                "reason": reason,
+            }
+            self.scanned_equipments = [
+                item for item in self.scanned_equipments if (item.get("epc") or "").upper() != epc
+            ]
+            self._return_item_source.pop(epc, None)
+            self.status_bar.setText(f"Đã ghi nhận báo {'hỏng' if act == 'damaged' else 'mất'}: {eq.get('name')} ({epc}).")
+            self.refresh_unified_view()
+        elif act == "clear":
+            self.reported_incidents.pop(epc, None)
+            self.status_bar.setText(f"Đã hủy báo sự cố: {eq.get('name')} ({epc}).")
+            self.refresh_unified_view()
+
+        self._arm_session_timeout()
 
     # ==========================================================================
     # XAC NHAN GIAO DICH (MUON / TRA TU DONG + OFFLINE FALLBACK)
@@ -1470,7 +1900,8 @@ class KioskUI(QMainWindow):
     def submit_transaction(self):
         if self.state != KioskState.UNIFIED_READY or self._tx_in_flight:
             return
-        if not self.current_teacher or not self.scanned_equipments:
+        has_incidents = (self.auto_mode == "TRA") and (len(self.reported_incidents) > 0)
+        if not self.current_teacher or (not self.scanned_equipments and not has_incidents):
             return
         if self.auto_mode not in ("MUON", "TRA"):
             return
@@ -1481,12 +1912,13 @@ class KioskUI(QMainWindow):
             self.status_bar.setText("Không xác định được mã định danh giáo viên.")
             return
 
-        # Cảnh báo xác nhận nếu trả thiếu thiết bị so với danh sách đang mượn
+        # Cảnh báo xác nhận nếu còn thiết bị chưa trả (chưa quét/tích và chưa báo sự cố)
         if self.auto_mode == "TRA" and self.expected_borrow_items:
             scanned_epcs = {(eq.get("epc") or "").upper() for eq in self.scanned_equipments}
+            handled_epcs = scanned_epcs | set(self.reported_incidents.keys())
             missing_items = [
                 exp for exp in self.expected_borrow_items
-                if (exp.get("epc") or "").upper() not in scanned_epcs
+                if (exp.get("epc") or "").upper() not in handled_epcs
             ]
             if missing_items:
                 self.session_timer.stop()
@@ -1498,10 +1930,10 @@ class KioskUI(QMainWindow):
                 msg.setIcon(QMessageBox.Warning)
                 msg.setText(
                     f"Bạn đang trả thiếu {len(missing_items)} thiết bị ({preview}).\n"
-                    "Xác nhận vẫn hoàn tất trả phần đã quét?"
+                    "Xác nhận vẫn hoàn tất trả phần đã chọn?"
                 )
                 btn_yes = msg.addButton("Vẫn trả", QMessageBox.AcceptRole)
-                btn_no = msg.addButton("Quét tiếp", QMessageBox.RejectRole)
+                btn_no = msg.addButton("Chọn tiếp", QMessageBox.RejectRole)
                 msg.setDefaultButton(btn_no)
                 msg.exec_()
                 if msg.clickedButton() != btn_yes:
@@ -1515,6 +1947,7 @@ class KioskUI(QMainWindow):
 
         teacher_snap = dict(self.current_teacher)
         equipments_snap = list(self.scanned_equipments)
+        incidents_snap = dict(self.reported_incidents)
         mode_snap = self.auto_mode
         hall_id_snap = self.current_hall_id
 
@@ -1550,7 +1983,31 @@ class KioskUI(QMainWindow):
                     res = self.data_manager.return_equipments(
                         teacher=teacher_snap,
                         scanned_epc_list=epcs,
+                        allow_empty=bool(incidents_snap),
                     )
+                    reported_count = 0
+                    if incidents_snap:
+                        reporter_name = teacher_snap.get("name") or ""
+                        reporter_code = teacher_snap.get("employeeCode") or ""
+                        reporter = f"{reporter_name} ({reporter_code})".strip() if reporter_code else reporter_name
+                        report_time = utc_now_iso()
+                        for inc in incidents_snap.values():
+                            eq_obj = inc.get("equipment") or {}
+                            eq_id = eq_obj.get("id")
+                            if not eq_id:
+                                continue
+                            self.data_manager.update_equipment(
+                                eq_id,
+                                {
+                                    "status": inc.get("status", "damaged"),
+                                    "reportedBy": reporter or "Giáo viên",
+                                    "reportedAt": report_time,
+                                    "reportReason": inc.get("reason") or "",
+                                },
+                            )
+                            reported_count += 1
+                    if isinstance(res, dict):
+                        res["reportedIncidentsCount"] = reported_count
                     self.sync_bridge.tx_finished.emit(True, mode_snap, res, "", resolved_hall)
             except (OfflineBusinessError, BackendAPIError) as e:
                 self.sync_bridge.tx_finished.emit(False, mode_snap, None, str(e), resolved_hall)
@@ -1596,11 +2053,14 @@ class KioskUI(QMainWindow):
                 elif st == "WRONG":
                     wrong_count += 1
 
+            reported_count = int(res_dict.get("reportedIncidentsCount") or 0)
             title = "Trả hoàn tất (Offline)" if is_offline else "Trả thiết bị hoàn tất"
             lines = [
                 f"Giáo viên: {teacher_name}",
                 f"Đã trả: {returned_count} thiết bị.",
             ]
+            if reported_count > 0:
+                lines.append(f"Báo sự cố (hỏng / mất): {reported_count} thiết bị.")
             if missing_count > 0:
                 lines.append(f"Còn thiếu: {missing_count} thiết bị.")
             if wrong_count > 0:
@@ -1645,6 +2105,43 @@ class KioskUI(QMainWindow):
         try:
             all_equips = self.data_manager.get_all_equipments()
             equips = [e for e in all_equips if e.get("lectureHallId") == hall_id] if hall_id else all_equips
+
+            # Loc theo trang thai
+            st_filter_map = {
+                "Sẵn sàng": "available",
+                "Đang mượn": "borrowed",
+                "Hỏng": "damaged",
+                "Bảo trì": "maintenance",
+                "Mất": "lost",
+            }
+            sel_st = self.combo_list_filter_status.currentText()
+            if sel_st in st_filter_map:
+                target_st = st_filter_map[sel_st]
+                equips = [e for e in equips if e.get("status") == target_st]
+
+            # Loc theo loai thiet bi
+            sel_type = self.combo_list_filter_type.currentText()
+            if sel_type != "Tất cả loại":
+                sel_low = sel_type.lower()
+                if sel_low == "khác":
+                    known = ("micro", "hdmi", "remote", "adapter", "pointer")
+                    equips = [e for e in equips if not any(k in (e.get("type") or "").lower() for k in known)]
+                else:
+                    equips = [e for e in equips if sel_low[:4] in (e.get("type") or "").lower()]
+
+            # Sap xep
+            sel_sort = self.combo_list_sort.currentText()
+            if "Tên A-Z" in sel_sort:
+                equips.sort(key=lambda e: (e.get("name") or "").lower())
+            elif "Tên Z-A" in sel_sort:
+                equips.sort(key=lambda e: (e.get("name") or "").lower(), reverse=True)
+            elif "Trạng thái" in sel_sort:
+                equips.sort(key=lambda e: (e.get("status") or "", (e.get("name") or "").lower()))
+            elif "Loại" in sel_sort:
+                equips.sort(key=lambda e: ((e.get("type") or "").lower(), (e.get("name") or "").lower()))
+            elif "Phòng" in sel_sort:
+                equips.sort(key=lambda e: ((e.get("room") or "zzz").lower(), (e.get("name") or "").lower()))
+
             self._equip_list_data = equips
 
             STATUS_MAP = {
@@ -1662,6 +2159,8 @@ class KioskUI(QMainWindow):
                 "lost": "#6d28d9",
             }
 
+            was_sorting = self.equip_table.isSortingEnabled()
+            self.equip_table.setSortingEnabled(False)
             self.equip_table.setRowCount(0)
             for row_idx, eq in enumerate(equips):
                 self.equip_table.insertRow(row_idx)
@@ -1669,8 +2168,11 @@ class KioskUI(QMainWindow):
                 st_item = QTableWidgetItem(STATUS_MAP.get(st_raw, st_raw))
                 st_item.setForeground(QColor(STATUS_COLOR.get(st_raw, "#374151")))
 
+                name_item = QTableWidgetItem(eq.get("name", ""))
+                name_item.setData(Qt.UserRole, eq.get("id", ""))
+
                 cols = [
-                    QTableWidgetItem(eq.get("name", "")),
+                    name_item,
                     QTableWidgetItem(eq.get("type", "")),
                     QTableWidgetItem(eq.get("room") or "-"),
                     st_item,
@@ -1678,24 +2180,45 @@ class KioskUI(QMainWindow):
                 ]
                 for c, itm in enumerate(cols):
                     self.equip_table.setItem(row_idx, c, itm)
+            self.equip_table.setSortingEnabled(was_sorting)
 
             note = " (Offline)" if self.data_manager.should_use_local_store() else ""
-            self.status_bar.setText(f"Đã tải {len(equips)} thiết bị.{note}")
+            self.status_bar.setText(f"Hiển thị {len(equips)} thiết bị.{note}")
         except Exception as e:
             self.status_bar.setText(f"Lỗi tải danh sách: {e}")
 
     def _get_selected_equip(self) -> Optional[Dict[str, Any]]:
         row = self.equip_table.currentRow()
-        if row < 0 or row >= len(self._equip_list_data):
+        if row < 0:
             return None
-        return self._equip_list_data[row]
+        item0 = self.equip_table.item(row, 0)
+        if item0 is not None:
+            eq_id = item0.data(Qt.UserRole)
+            if eq_id:
+                for eq in self._equip_list_data:
+                    if eq.get("id") == eq_id:
+                        return eq
+        if row < len(self._equip_list_data):
+            return self._equip_list_data[row]
+        return None
+
+    def _update_add_name_preview(self):
+        eq_type = self.combo_eq_type.currentText()
+        room = self.combo_eq_room.currentText()
+        same_count = sum(1 for e in self._equip_list_data if (e.get("type") or "").lower() == eq_type.lower())
+        seq = same_count + 1
+        if room and room != "Dùng chung":
+            self.lbl_add_name_preview.setText(f"{eq_type} #{seq} - P{room}")
+        else:
+            self.lbl_add_name_preview.setText(f"{eq_type} #{seq}")
 
     def open_manager_add_equipment(self):
         self._came_from_equip_list = True
         self.state = KioskState.MANAGER_ADD_EQUIPMENT
         self.new_eq_epc = None
-        self.input_eq_name.clear()
-        self.input_eq_room.clear()
+        self.combo_eq_type.setCurrentIndex(0)
+        self.combo_eq_room.setCurrentIndex(0)
+        self._update_add_name_preview()
         self.lbl_eq_epc.setText("Quẹt thẻ RFID mới qua đầu đọc.")
         self.lbl_eq_epc.setStyleSheet("color: #1d4ed8; border: none;")
         self.right_stack.setCurrentIndex(KioskState.MANAGER_ADD_EQUIPMENT)
@@ -1710,11 +2233,16 @@ class KioskUI(QMainWindow):
         self._edit_eq_id = eq.get("id", "")
         self._edit_eq_epc = eq.get("epc", "")
         self.lbl_edit_epc.setText(f"EPC: {self._edit_eq_epc}")
-        self.input_edit_name.setText(eq.get("name", ""))
+        self.lbl_edit_name.setText(eq.get("name", ""))
         idx = self.combo_edit_type.findText(eq.get("type", "Microphone"))
         if idx >= 0:
             self.combo_edit_type.setCurrentIndex(idx)
-        self.input_edit_room.setText(eq.get("room") or "")
+        room_val = eq.get("room") or "Dùng chung"
+        r_idx = self.combo_edit_room.findText(room_val)
+        self.combo_edit_room.setCurrentIndex(r_idx if r_idx >= 0 else 0)
+        st_rev = {"available": "Sẵn sàng", "damaged": "Hỏng", "maintenance": "Bảo trì", "lost": "Mất"}
+        st_idx = self.combo_edit_status.findText(st_rev.get(eq.get("status", "available"), "Sẵn sàng"))
+        self.combo_edit_status.setCurrentIndex(st_idx if st_idx >= 0 else 0)
         self.state = KioskState.MANAGER_EDIT_EQUIPMENT
         self.right_stack.setCurrentIndex(KioskState.MANAGER_EDIT_EQUIPMENT)
         self.session_timer.start(90 * 1000)
@@ -1730,13 +2258,11 @@ class KioskUI(QMainWindow):
         if not self.new_eq_epc:
             self.status_bar.setText("Chưa quẹt thẻ RFID.")
             return
-        name = self.input_eq_name.text().strip()
-        if not name:
-            self.status_bar.setText("Vui lòng nhập tên thiết bị.")
-            self.input_eq_name.setFocus()
-            return
         eq_type = self.combo_eq_type.currentText()
-        room = self.input_eq_room.text().strip() or None
+        room_sel = self.combo_eq_room.currentText()
+        room = None if room_sel == "Dùng chung" else room_sel
+        self._update_add_name_preview()
+        name = self.lbl_add_name_preview.text().strip()
         hall_id = (self.current_manager or {}).get("lectureHallId") or self.current_hall_id
         mgr_id = (self.current_manager or {}).get("id")
         try:
@@ -1751,27 +2277,31 @@ class KioskUI(QMainWindow):
             note = " (Offline)" if isinstance(res, dict) and res.get("offline") else ""
             self.status_bar.setText(f"Đã lưu '{name}'.{note}")
             self.new_eq_epc = None
-            self.input_eq_name.clear()
-            self.input_eq_room.clear()
             self.combo_eq_type.setCurrentIndex(0)
+            self.combo_eq_room.setCurrentIndex(0)
+            self._update_add_name_preview()
             self.lbl_eq_epc.setText("Đã lưu. Quẹt thẻ tiếp theo nếu cần.")
             self.session_timer.start(90 * 1000)
         except Exception as e:
             self.status_bar.setText(f"Lỗi lưu thiết bị: {e}")
 
     def save_edit_equipment(self):
-        name = self.input_edit_name.text().strip()
-        if not name:
-            self.status_bar.setText("Vui lòng nhập tên thiết bị.")
-            self.input_edit_name.setFocus()
-            return
-        data = {
+        name = self.lbl_edit_name.text().strip()
+        st_map = {"Sẵn sàng": "available", "Hỏng": "damaged", "Bảo trì": "maintenance", "Mất": "lost"}
+        room_sel = self.combo_edit_room.currentText()
+        room = None if room_sel == "Dùng chung" else room_sel
+        new_status = st_map.get(self.combo_edit_status.currentText(), "available")
+        data: Dict[str, Any] = {
             "name": name,
             "type": self.combo_edit_type.currentText(),
+            "status": new_status,
         }
-        room = self.input_edit_room.text().strip() or None
         if room is not None:
             data["room"] = room
+        if new_status == "available":
+            data["reportedBy"] = None
+            data["reportedAt"] = None
+            data["reportReason"] = None
         try:
             res = self.data_manager.update_equipment(self._edit_eq_id, data)
             note = " (Offline)" if isinstance(res, dict) and res.get("offline") else ""
@@ -1837,6 +2367,125 @@ class KioskUI(QMainWindow):
         except Exception as e:
             self.history_text.setPlainText(f"Lỗi tải lịch sử: {e}")
 
+    def open_manager_incidents(self):
+        self.state = KioskState.MANAGER_INCIDENTS
+        self.right_stack.setCurrentIndex(KioskState.MANAGER_INCIDENTS)
+        self.load_manager_incidents()
+        self.session_timer.start(90 * 1000)
+
+    def load_manager_incidents(self):
+        hall_id = (self.current_manager or {}).get("lectureHallId") or self.current_hall_id
+        try:
+            all_equips = self.data_manager.get_all_equipments()
+            equips = [e for e in all_equips if e.get("lectureHallId") == hall_id] if hall_id else all_equips
+            incidents = [e for e in equips if e.get("status") in ("damaged", "lost")]
+
+            sel_st = self.combo_inc_filter_status.currentText()
+            if sel_st == "Hỏng":
+                incidents = [e for e in incidents if e.get("status") == "damaged"]
+            elif sel_st == "Mất":
+                incidents = [e for e in incidents if e.get("status") == "lost"]
+
+            sel_type = self.combo_inc_filter_type.currentText()
+            if sel_type != "Tất cả loại":
+                sel_low = sel_type.lower()
+                if sel_low == "khác":
+                    known = ("micro", "hdmi", "remote", "adapter", "pointer")
+                    incidents = [e for e in incidents if not any(k in (e.get("type") or "").lower() for k in known)]
+                else:
+                    incidents = [e for e in incidents if sel_low[:4] in (e.get("type") or "").lower()]
+
+            sel_sort = self.combo_inc_sort.currentText()
+            if "Mới nhất" in sel_sort:
+                incidents.sort(key=lambda e: str(e.get("reportedAt") or e.get("updatedAt") or ""), reverse=True)
+            elif "Cũ nhất" in sel_sort:
+                incidents.sort(key=lambda e: str(e.get("reportedAt") or e.get("updatedAt") or ""))
+            elif "tình trạng" in sel_sort:
+                incidents.sort(key=lambda e: (e.get("status") or "", (e.get("name") or "").lower()))
+            elif "tên" in sel_sort:
+                incidents.sort(key=lambda e: (e.get("name") or "").lower())
+
+            self._incident_list_data = incidents
+
+            STATUS_MAP = {"damaged": "Hỏng", "lost": "Mất"}
+            STATUS_COLOR = {"damaged": "#b91c1c", "lost": "#b45309"}
+
+            was_sorting = self.incident_table.isSortingEnabled()
+            self.incident_table.setSortingEnabled(False)
+            self.incident_table.setRowCount(0)
+            for row_idx, eq in enumerate(incidents):
+                self.incident_table.insertRow(row_idx)
+                st_raw = eq.get("status", "")
+                st_item = QTableWidgetItem(STATUS_MAP.get(st_raw, st_raw))
+                st_item.setForeground(QColor(STATUS_COLOR.get(st_raw, "#374151")))
+
+                eq_label = f"{eq.get('name', '')} ({eq.get('epc', '')})"
+                eq_item = QTableWidgetItem(eq_label)
+                eq_item.setData(Qt.UserRole, eq.get("id", ""))
+
+                reporter = eq.get("reportedBy") or "-"
+                raw_time = eq.get("reportedAt") or eq.get("updatedAt") or ""
+                time_str = str(raw_time)[:16].replace("T", " ") if raw_time else "-"
+                reason = eq.get("reportReason") or eq.get("notes") or "-"
+
+                cols = [
+                    eq_item,
+                    st_item,
+                    QTableWidgetItem(reporter),
+                    QTableWidgetItem(time_str),
+                    QTableWidgetItem(reason),
+                ]
+                for c, itm in enumerate(cols):
+                    self.incident_table.setItem(row_idx, c, itm)
+            self.incident_table.setSortingEnabled(was_sorting)
+
+            note = " (Offline)" if self.data_manager.should_use_local_store() else ""
+            self.status_bar.setText(f"Có {len(incidents)} thiết bị gặp sự cố.{note}")
+        except Exception as e:
+            self.status_bar.setText(f"Lỗi tải danh sách sự cố: {e}")
+
+    def resolve_selected_incident(self):
+        row = self.incident_table.currentRow()
+        if row < 0:
+            self.status_bar.setText("Chọn một thiết bị gặp sự cố trong bảng trước.")
+            return
+        eq = None
+        item0 = self.incident_table.item(row, 0)
+        if item0 is not None:
+            eq_id = item0.data(Qt.UserRole)
+            if eq_id:
+                eq = next((x for x in self._incident_list_data if x.get("id") == eq_id), None)
+        if eq is None and row < len(self._incident_list_data):
+            eq = self._incident_list_data[row]
+        if eq is None:
+            self.status_bar.setText("Chọn một thiết bị gặp sự cố trong bảng trước.")
+            return
+        eq_name = eq.get("name", "")
+        reply = QMessageBox.question(
+            self,
+            "Xác nhận khắc phục",
+            f"Đánh dấu thiết bị '{eq_name}' ({eq.get('epc', '')}) đã sửa / sẵn sàng sử dụng lại?",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        )
+        if reply != QMessageBox.Yes:
+            return
+        try:
+            res = self.data_manager.update_equipment(
+                eq.get("id", ""),
+                {
+                    "status": "available",
+                    "reportedBy": None,
+                    "reportedAt": None,
+                    "reportReason": None,
+                },
+            )
+            note = " (Offline)" if isinstance(res, dict) and res.get("offline") else ""
+            self.status_bar.setText(f"Đã chuyển '{eq_name}' về Sẵn sàng.{note}")
+            self.load_manager_incidents()
+        except Exception as e:
+            self.status_bar.setText(f"Lỗi cập nhật trạng thái: {e}")
+
     # ==========================================================================
     # RESET PHIEN & PHIM TEST
     # ==========================================================================
@@ -1858,6 +2507,9 @@ class KioskUI(QMainWindow):
         self.auto_mode = ""
         self.scanned_equipments = []
         self.expected_borrow_items = []
+        self.reported_incidents = {}
+        self._return_item_source = {}
+        self._incident_list_data = []
         self.new_eq_epc = None
         self._came_from_equip_list = False
         self._equip_list_data = []
@@ -1872,25 +2524,6 @@ class KioskUI(QMainWindow):
 
     def keyPressEvent(self, event):
         key = event.key()
-        focused = QApplication.focusWidget()
-        if focused in (
-            self.input_eq_name,
-            self.input_eq_room,
-            self.input_edit_name,
-            self.input_edit_room,
-        ):
-            if key == Qt.Key_Escape:
-                self.cancel_add_or_edit()
-                return
-            if key in (Qt.Key_Return, Qt.Key_Enter):
-                if self.state == KioskState.MANAGER_ADD_EQUIPMENT:
-                    self.save_new_equipment()
-                elif self.state == KioskState.MANAGER_EDIT_EQUIPMENT:
-                    self.save_edit_equipment()
-                return
-            super().keyPressEvent(event)
-            return
-
         if key == Qt.Key_Escape:
             if self.state != KioskState.UNIFIED_READY:
                 self.reset_to_ready()

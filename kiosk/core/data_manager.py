@@ -441,6 +441,7 @@ class KioskDataManager:
         self,
         teacher: Dict[str, Any],
         scanned_epc_list: List[str],
+        allow_empty: bool = False,
     ) -> Dict[str, Any]:
         """
         Thực hiện Trả thiết bị (hỗ trợ cả Online và Offline).
@@ -474,6 +475,7 @@ class KioskDataManager:
             scanned_epc_list=scanned_epc_list,
             client_tx_id=client_tx_id,
             occurred_at=occurred_at,
+            allow_empty=allow_empty,
         )
         self._notify_status()
         return res

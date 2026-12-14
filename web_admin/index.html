@@ -858,6 +858,18 @@
           </div>
           <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
             <input type="text" id="teacherSearchInput" placeholder="🔍 Tìm tên, mã GV, đơn vị..." style="padding: 7px 12px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 13px; width: 220px;" oninput="filterTeachers()">
+            <select id="filterTeacherBorrow" onchange="filterTeachers()" style="padding: 7px 12px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 13px;">
+              <option value="">📌 Tất cả tình trạng</option>
+              <option value="borrowing">🔴 Đang mượn thiết bị</option>
+              <option value="idle">🟢 Chưa mượn</option>
+            </select>
+            <select id="sortTeachers" onchange="filterTeachers()" style="padding: 7px 12px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 13px;">
+              <option value="default">↕️ Sắp xếp: Mặc định</option>
+              <option value="name_asc">Tên A → Z</option>
+              <option value="name_desc">Tên Z → A</option>
+              <option value="code_asc">Mã GV A → Z</option>
+              <option value="borrow_first">Đang mượn trước</option>
+            </select>
             <button class="btn btn-secondary" onclick="loadTeachers()">🔄 Làm Mới</button>
             <!-- NÚT ẤN THÊM GIẢNG VIÊN VÀ MỞ QUY TRÌNH QUÉT MẶT -->
             <button class="btn btn-primary" style="width: auto; padding: 7px 16px; font-weight: 700;" onclick="openEnrollModal()">
@@ -895,9 +907,29 @@
             <span class="badge-count" id="countEquipments">0 món</span>
           </div>
           <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-            <input type="text" id="equipmentSearchInput" placeholder="🔍 Tìm tên, mã EPC, phòng..." style="padding: 7px 12px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 13px; width: 220px;" oninput="filterEquipments()">
+            <input type="text" id="equipmentSearchInput" placeholder="🔍 Tìm tên, mã EPC, loại, phòng..." style="padding: 7px 12px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 13px; width: 220px;" oninput="filterEquipments()">
             <select id="filterEquipmentHall" onchange="filterEquipments()" style="padding: 7px 12px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 13px;">
               <option value="">🏢 Tất cả Giảng Đường</option>
+            </select>
+            <select id="filterEquipmentType" onchange="filterEquipments()" style="padding: 7px 12px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 13px;">
+              <option value="">🏷️ Tất cả Loại TB</option>
+            </select>
+            <select id="filterEquipmentStatus" onchange="filterEquipments()" style="padding: 7px 12px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 13px;">
+              <option value="">📌 Tất cả Trạng thái</option>
+              <option value="available">🟢 Sẵn sàng</option>
+              <option value="borrowed">🟡 Đang mượn</option>
+              <option value="damaged">🔴 Hỏng</option>
+              <option value="maintenance">🟠 Bảo trì</option>
+              <option value="lost">🟣 Mất</option>
+            </select>
+            <select id="sortEquipments" onchange="filterEquipments()" style="padding: 7px 12px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 13px;">
+              <option value="default">↕️ Sắp xếp: Mặc định</option>
+              <option value="name_asc">Tên A → Z</option>
+              <option value="name_desc">Tên Z → A</option>
+              <option value="type_asc">Loại thiết bị</option>
+              <option value="status_asc">Trạng thái</option>
+              <option value="room_asc">Phòng</option>
+              <option value="hall_asc">Giảng đường</option>
             </select>
             <button class="btn btn-secondary" onclick="loadEquipments()">🔄 Làm Mới</button>
             <button class="btn btn-primary" style="width: auto; padding: 7px 16px; font-weight: 700;" onclick="openEnrollEquipmentModal()">
@@ -942,6 +974,12 @@
               <option value="active">🔴 Đang mượn (ACTIVE)</option>
               <option value="completed">🟢 Đã hoàn tất (COMPLETED)</option>
               <option value="cancelled">⚪ Đã hủy (CANCELLED)</option>
+            </select>
+            <select id="sortTransactions" onchange="filterTransactions()" style="padding: 6px 10px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 12px;">
+              <option value="newest">↕️ Mới nhất trước</option>
+              <option value="oldest">Cũ nhất trước</option>
+              <option value="teacher_asc">Giáo viên A → Z</option>
+              <option value="status_asc">Trạng thái</option>
             </select>
             <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); cursor: pointer; user-select: none; background: #131c2d; padding: 4px 8px; border-radius: 5px; border: 1px solid #1f2c42;">
               <input type="checkbox" id="autoRefreshTxCheckbox" onchange="toggleAutoRefreshTx(this.checked)">
@@ -1437,7 +1475,7 @@
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         allTeachersCache = data || [];
-        renderTeachers(allTeachersCache);
+        filterTeachers();
       } catch (err) {
         tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--accent-red);">Không thể kết nối Backend (${err.message}). Hãy kiểm tra Backend đã chạy chưa.</td></tr>`;
       }
@@ -1504,17 +1542,38 @@
     }
 
     function filterTeachers() {
-      const query = document.getElementById("teacherSearchInput").value.trim().toLowerCase();
-      if (!query) {
-        renderTeachers(allTeachersCache);
-        return;
+      const query = (document.getElementById("teacherSearchInput").value || "").trim().toLowerCase();
+      const borrowFilter = (document.getElementById("filterTeacherBorrow")?.value || "");
+      const sortBy = (document.getElementById("sortTeachers")?.value || "default");
+
+      let filtered = [...allTeachersCache];
+      if (query) {
+        filtered = filtered.filter(t =>
+          (t.name && t.name.toLowerCase().includes(query)) ||
+          (t.employeeCode && t.employeeCode.toLowerCase().includes(query)) ||
+          (t.department && t.department.toLowerCase().includes(query)) ||
+          (t.id && t.id.toLowerCase().includes(query))
+        );
       }
-      const filtered = allTeachersCache.filter(t =>
-        (t.name && t.name.toLowerCase().includes(query)) ||
-        (t.employeeCode && t.employeeCode.toLowerCase().includes(query)) ||
-        (t.department && t.department.toLowerCase().includes(query)) ||
-        (t.id && t.id.toLowerCase().includes(query))
-      );
+      if (borrowFilter === "borrowing") {
+        filtered = filtered.filter(t => t.activeBorrow && t.activeBorrow.items && t.activeBorrow.items.length > 0);
+      } else if (borrowFilter === "idle") {
+        filtered = filtered.filter(t => !t.activeBorrow || !t.activeBorrow.items || t.activeBorrow.items.length === 0);
+      }
+
+      if (sortBy === "name_asc") {
+        filtered.sort((a, b) => (a.name || "").localeCompare(b.name || "", "vi"));
+      } else if (sortBy === "name_desc") {
+        filtered.sort((a, b) => (b.name || "").localeCompare(a.name || "", "vi"));
+      } else if (sortBy === "code_asc") {
+        filtered.sort((a, b) => (a.employeeCode || "").localeCompare(b.employeeCode || ""));
+      } else if (sortBy === "borrow_first") {
+        filtered.sort((a, b) => {
+          const ac = (a.activeBorrow?.items?.length || 0) > 0 ? 0 : 1;
+          const bc = (b.activeBorrow?.items?.length || 0) > 0 ? 0 : 1;
+          return ac - bc || (a.name || "").localeCompare(b.name || "", "vi");
+        });
+      }
       renderTeachers(filtered);
     }
 
@@ -1917,10 +1976,21 @@
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         allEquipmentsCache = data || [];
-        renderEquipments(allEquipmentsCache);
+        populateEquipmentTypeFilter(allEquipmentsCache);
+        filterEquipments();
       } catch (err) {
         tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--accent-red);">Không thể kết nối Backend (${err.message}). Hãy kiểm tra Backend đã chạy chưa.</td></tr>`;
       }
+    }
+
+    function populateEquipmentTypeFilter(data) {
+      const sel = document.getElementById("filterEquipmentType");
+      if (!sel) return;
+      const currentVal = sel.value;
+      const types = Array.from(new Set((data || []).map(e => (e.type || "").trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, "vi"));
+      sel.innerHTML = `<option value="">🏷️ Tất cả Loại TB</option>` +
+        types.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+      if (types.includes(currentVal)) sel.value = currentVal;
     }
 
     function renderEquipments(data) {
@@ -1938,10 +2008,23 @@
         if (eq.status === "borrowed") {
           pillClass = "pill-borrowed";
           pillText = "Đang mượn";
+        } else if (eq.status === "damaged") {
+          pillClass = "pill-inactive";
+          pillText = "Hỏng";
+        } else if (eq.status === "lost") {
+          pillClass = "pill-inactive";
+          pillText = "Mất";
+        } else if (eq.status === "maintenance") {
+          pillClass = "pill-borrowed";
+          pillText = "Bảo trì";
         } else if (eq.status !== "available") {
           pillClass = "pill-inactive";
           pillText = eq.status;
         }
+
+        const incidentInfo = (eq.status === "damaged" || eq.status === "lost") && (eq.reportedBy || eq.reportedAt)
+          ? `<div style="font-size: 11px; color: #fca5a5; margin-top: 3px;">⚠️ ${escapeHtml(eq.reportedBy || "")} ${eq.reportedAt ? "• " + escapeHtml(String(eq.reportedAt).slice(0, 16).replace("T", " ")) : ""}</div>`
+          : "";
 
         const hallName = eq.lectureHall ? `${eq.lectureHall.name} (${eq.lectureHall.code})` : "Chưa phân bổ";
         const roomBadge = eq.room 
@@ -1951,7 +2034,7 @@
         return `
           <tr>
             <td><span class="code-tag">${escapeHtml(eq.epc)}</span></td>
-            <td><strong>${escapeHtml(eq.name)}</strong></td>
+            <td><strong>${escapeHtml(eq.name)}</strong>${incidentInfo}</td>
             <td>${escapeHtml(eq.type)}</td>
             <td><span style="color: var(--accent-blue); font-weight: 600;">${escapeHtml(hallName)}</span></td>
             <td>${roomBadge}</td>
@@ -1973,10 +2056,19 @@
     function filterEquipments() {
       const query = (document.getElementById("equipmentSearchInput").value || "").trim().toLowerCase();
       const hallId = document.getElementById("filterEquipmentHall").value;
+      const typeFilter = (document.getElementById("filterEquipmentType")?.value || "").trim().toLowerCase();
+      const statusFilter = (document.getElementById("filterEquipmentStatus")?.value || "").trim().toLowerCase();
+      const sortBy = (document.getElementById("sortEquipments")?.value || "default");
 
-      let filtered = allEquipmentsCache;
+      let filtered = [...allEquipmentsCache];
       if (hallId) {
         filtered = filtered.filter(eq => eq.lectureHallId === hallId);
+      }
+      if (typeFilter) {
+        filtered = filtered.filter(eq => (eq.type || "").trim().toLowerCase() === typeFilter);
+      }
+      if (statusFilter) {
+        filtered = filtered.filter(eq => (eq.status || "").trim().toLowerCase() === statusFilter);
       }
       if (query) {
         filtered = filtered.filter(eq =>
@@ -1984,9 +2076,25 @@
           (eq.epc && eq.epc.toLowerCase().includes(query)) ||
           (eq.type && eq.type.toLowerCase().includes(query)) ||
           (eq.room && eq.room.toLowerCase().includes(query)) ||
+          (eq.reportedBy && eq.reportedBy.toLowerCase().includes(query)) ||
           (eq.lectureHall && (eq.lectureHall.name.toLowerCase().includes(query) || eq.lectureHall.code.toLowerCase().includes(query)))
         );
       }
+
+      if (sortBy === "name_asc") {
+        filtered.sort((a, b) => (a.name || "").localeCompare(b.name || "", "vi"));
+      } else if (sortBy === "name_desc") {
+        filtered.sort((a, b) => (b.name || "").localeCompare(a.name || "", "vi"));
+      } else if (sortBy === "type_asc") {
+        filtered.sort((a, b) => (a.type || "").localeCompare(b.type || "", "vi") || (a.name || "").localeCompare(b.name || "", "vi"));
+      } else if (sortBy === "status_asc") {
+        filtered.sort((a, b) => (a.status || "").localeCompare(b.status || "") || (a.name || "").localeCompare(b.name || "", "vi"));
+      } else if (sortBy === "room_asc") {
+        filtered.sort((a, b) => (a.room || "zzz").localeCompare(b.room || "zzz") || (a.name || "").localeCompare(b.name || "", "vi"));
+      } else if (sortBy === "hall_asc") {
+        filtered.sort((a, b) => ((a.lectureHall?.code || "zzz").localeCompare(b.lectureHall?.code || "zzz")) || (a.name || "").localeCompare(b.name || "", "vi"));
+      }
+
       renderEquipments(filtered);
     }
 
@@ -2395,7 +2503,7 @@
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         allTransactionsCache = data || [];
-        renderTransactions(allTransactionsCache);
+        filterTransactions();
       } catch (err) {
         tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--accent-red);">Không thể tải dữ liệu giao dịch (${err.message}).</td></tr>`;
       }
@@ -2474,8 +2582,9 @@
     function filterTransactions() {
       const query = (document.getElementById("transactionSearchInput").value || "").trim().toLowerCase();
       const statusFilter = (document.getElementById("filterTransactionStatus").value || "").trim().toLowerCase();
+      const sortBy = (document.getElementById("sortTransactions")?.value || "newest");
 
-      let filtered = allTransactionsCache;
+      let filtered = [...allTransactionsCache];
       if (statusFilter) {
         filtered = filtered.filter(tx => (tx.status || "").toLowerCase() === statusFilter);
       }
@@ -2488,6 +2597,15 @@
           const combined = `${tName} ${hName} ${txId} ${itemsText}`.toLowerCase();
           return combined.includes(query);
         });
+      }
+      if (sortBy === "oldest") {
+        filtered.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
+      } else if (sortBy === "newest") {
+        filtered.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+      } else if (sortBy === "teacher_asc") {
+        filtered.sort((a, b) => (a.teacher?.name || "").localeCompare(b.teacher?.name || "", "vi"));
+      } else if (sortBy === "status_asc") {
+        filtered.sort((a, b) => (a.status || "").localeCompare(b.status || ""));
       }
       renderTransactions(filtered);
     }

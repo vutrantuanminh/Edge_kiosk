@@ -855,6 +855,7 @@ class OfflineStore:
         scanned_epc_list: List[str],
         client_tx_id: Optional[str] = None,
         occurred_at: Optional[str] = None,
+        allow_empty: bool = False,
     ) -> Dict[str, Any]:
         """
         Ghi nhận lượt TRẢ khi mất kết nối trong cùng 1 SQLite transaction:
@@ -867,7 +868,7 @@ class OfflineStore:
         if not teacher_id:
             raise OfflineBusinessError("Thiếu UUID giáo viên.")
         norm_epcs = [str(e).strip().upper() for e in scanned_epc_list if str(e).strip()]
-        if not norm_epcs:
+        if not norm_epcs and not allow_empty:
             raise OfflineBusinessError("Danh sách thiết bị trả rỗng.")
 
         cid = client_tx_id or str(uuid.uuid4())
