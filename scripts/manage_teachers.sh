@@ -8,7 +8,7 @@ set -o pipefail
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
 DIR="$( cd "$SCRIPT_DIR/.." && pwd )"
-BACKEND_URL="${API_URL:-http://localhost:3000/api}"
+BACKEND_URL="${API_URL:-${KIOSK_BACKEND_URL:-http://localhost:3000/api}}"
 
 # Tim moi truong Python ho tro OpenCV va Face Recognition
 if [ -x "/home/oc/Desktop/test/venv/bin/python" ]; then

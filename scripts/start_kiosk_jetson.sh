@@ -8,6 +8,14 @@ set -e
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
 DIR="$( cd "$SCRIPT_DIR/.." && pwd )"
 cd "$DIR"
+config_file="${XDG_CONFIG_HOME:-$HOME/.config}/edge-kiosk/runtime.env"
+if [ -r "$config_file" ]; then
+    set -a
+    source "$config_file"
+    set +a
+fi
+
+make -C "$DIR/kiosk/iot"
 
 # Cap quyen I2C neu can
 if [ -e /dev/i2c-1 ] && [ ! -w /dev/i2c-1 ]; then

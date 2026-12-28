@@ -49,6 +49,8 @@ class KioskAPIClient:
 
     def try_rediscover_backend(self) -> Optional[str]:
         """Thử dò lại IP Backend trong mạng LAN khi mất kết nối (phòng Server đổi IP DHCP)."""
+        if os.environ.get("KIOSK_BACKEND_URL") or os.environ.get("DEFAULT_BACKEND_IP"):
+            return None
         try:
             detected_ip = detect_backend_ip()
             if not detected_ip:

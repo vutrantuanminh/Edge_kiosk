@@ -252,18 +252,17 @@ export class EquipmentsService {
     const cBinCandidates = [
       path.resolve(process.cwd(), '../kiosk/iot/bin/rfid_reader_c'),
       path.resolve(process.cwd(), 'kiosk/iot/bin/rfid_reader_c'),
-      '/home/oc/Downloads/datn/kiosk/iot/bin/rfid_reader_c',
     ];
     const cBinPath = cBinCandidates.find((p) => fs.existsSync(p)) ?? cBinCandidates[0];
     if (fs.existsSync('/dev/i2c-1') && fs.existsSync(cBinPath)) {
       try {
-        const { stdout } = await execFileAsync(cBinPath, [], { timeout: 15000 });
+        const { stdout } = await execFileAsync(cBinPath, ['--once'], { timeout: 15000 });
         const match = stdout.match(/UID:\s*\[(.*?)\]/);
         if (match && match[1]) {
           const epc = match[1].trim().toUpperCase();
           return { success: true, epc, message: `Quét thành công thẻ UID: ${epc}` };
         }
-      } catch (err: any) {
+      } catch {
         return { success: false, message: 'Hết thời gian chờ quẹt thẻ (15s) hoặc đầu đọc không phản hồi' };
       }
     }

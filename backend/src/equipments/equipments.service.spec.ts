@@ -56,7 +56,7 @@ describe('EquipmentsService', () => {
     };
 
     mockDataSource = {
-      getRepository: vi.fn((entity) => {
+      getRepository: vi.fn(() => {
         return {
           findOne: vi.fn().mockResolvedValue({ id: 'hall-gda-uuid', code: 'GDA' }),
         };

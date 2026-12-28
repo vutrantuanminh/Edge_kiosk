@@ -115,3 +115,12 @@ Hoặc đồng bộ mã nguồn từ máy tính sang Jetson và kích hoạt:
 ```bash
 python3 kiosk/tests/test_offline_sync.py
 ```
+
+Trên Jetson, để giữ địa chỉ API sau khi khởi động lại, đặt biến trong
+`~/.config/edge-kiosk/runtime.env`. Ví dụ với backend thử trên laptop:
+
+```sh
+KIOSK_BACKEND_URL=http://192.168.1.3:3001/api
+```
+
+Script khởi chạy sẽ đọc file này và biên dịch driver RFID trước khi mở giao diện.

@@ -28,7 +28,9 @@ static double get_time_sec(void) {
 
 int main(int argc, char *argv[]) {
     setvbuf(stdout, NULL, _IONBF, 0);
-    const char *i2c_dev = (argc > 1) ? argv[1] : PN532_I2C_DEFAULT_DEVICE;
+    bool once = argc > 1 && strcmp(argv[1], "--once") == 0;
+    int device_arg = once ? 2 : 1;
+    const char *i2c_dev = argc > device_arg ? argv[device_arg] : PN532_I2C_DEFAULT_DEVICE;
     
     printf("==================================================\n");
     printf("  MODULE RFID PN532 (NGÔN NGỮ C THUẦN / LINUX I2C)\n");
@@ -87,6 +89,7 @@ int main(int argc, char *argv[]) {
                 }
                 printf("] (Độ dài: %d bytes)\n", uid_len);
                 fflush(stdout);
+                if (once) break;
                 
                 memcpy(last_uid, uid, uid_len);
                 last_uid_len = uid_len;

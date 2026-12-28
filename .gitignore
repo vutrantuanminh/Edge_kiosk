@@ -54,3 +54,6 @@ kiosk/iot/bin/
 kiosk/iot/build/
 *.o
 
+
+# Legacy RFID build output
+kiosk/iot_core/bin/
