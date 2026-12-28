@@ -1,0 +1,153 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\parskip}{6pt}
+\setlength{\parindent}{0pt}
+
+\title{\textbf{TÀI LIỆU MÔ TẢ TÁC NHÂN, CHỨC NĂNG VÀ LUỒNG NGHIỆP VỤ}\\
+\large Hệ thống Kiosk Thông minh Mượn Trả Thiết bị Giảng đường (\texttt{Edge\_kiosk})}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+Tài liệu này tổng hợp kiến trúc tổng thể, danh sách tác nhân, các chức năng theo từng phân hệ và các luồng nghiệp vụ chính đang hoạt động trong hệ thống Kiosk thông minh mượn trả thiết bị giảng đường (\texttt{Edge\_kiosk}), phục vụ việc rà soát nhanh và thống nhất nghiệp vụ.
+
+\section{Tổng quan Kiến trúc hệ thống}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{images/fig1_architecture.png}
+    \caption{Tổng quan kiến trúc hệ thống \texttt{Edge\_kiosk}}
+\end{figure}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Kiosk tại biên (Jetson Nano):} Phục vụ giảng viên và cán bộ quản lý thao tác trực tiếp tại giảng đường bằng nhận diện khuôn mặt, quét thẻ RFID và màn hình cảm ứng. Khi mất mạng, Kiosk vẫn hoạt động bình thường nhờ bộ đệm SQLite WAL và tự động đồng bộ lại qua \texttt{SyncWorker}.
+    \item \textbf{Máy chủ trung tâm (NestJS + PostgreSQL):} Lưu trữ dữ liệu chuẩn của toàn hệ thống (giảng đường, giảng viên, cán bộ quản lý, thiết bị, giao dịch và lịch sử sự cố), đồng thời kiểm soát các ràng buộc nghiệp vụ như khóa chống tranh chấp khi mượn và bắt buộc trả đúng tòa nhà.
+    \item \textbf{Web Admin (chạy cục bộ):} Cung cấp giao diện trên trình duyệt cho quản trị viên để quản lý giảng viên (kèm đăng ký khuôn mặt), thiết bị, giao dịch, thống kê, lịch sử sự cố và xuất báo cáo CSV.
+\end{itemize}
+
+\section{Danh sách Tác nhân (Actors)}
+
+\begin{longtable}{@{}p{3.2cm}p{4.0cm}p{8.4cm}@{}}
+\toprule
+\textbf{Tác nhân} & \textbf{Giao diện sử dụng} & \textbf{Vai trò và quyền hạn chính} \\
+\midrule
+\endhead
+\textbf{Giảng viên} & Màn hình cảm ứng tại Kiosk & Quét khuôn mặt để định danh, mượn thiết bị, trả thiết bị (bằng quét lại RFID hoặc chạm nút tích chọn trả), báo hỏng hoặc báo mất thiết bị đang mượn. \\
+\addlinespace
+\textbf{Cán bộ quản lý tòa nhà} & Chế độ Quản lý tại Kiosk (mở bằng thẻ Master Key RFID) & Xem, lọc, sắp xếp và tìm nhanh thiết bị thuộc tòa nhà mình; thêm, sửa, xóa thiết bị không cần gõ phím; xem lịch sử mượn trả của tòa nhà; theo dõi và xử lý thiết bị đang hỏng hoặc mất. \\
+\addlinespace
+\textbf{Quản trị viên Web} & Web Admin chạy cục bộ & Quản lý danh sách giảng viên (thêm mới kèm khuôn mặt, khóa/mở khóa, xóa); quản lý thiết bị toàn hệ thống (thêm, sửa, xóa, xuất CSV); theo dõi, lọc quá hạn và hủy giao dịch đang mượn; xem thống kê và lịch sử sự cố đầy đủ. \\
+\addlinespace
+\textbf{Hệ thống nền và Công cụ vận hành} & \texttt{SyncWorker} và các script \texttt{scripts/*.sh} & Tự động phát hiện mất mạng để chuyển sang chế độ offline, đồng bộ hàng đợi FIFO khi có mạng lại, nạp lại dữ liệu khuôn mặt \texttt{teachers\_db.npz} khi có thay đổi, gán thẻ Master Key và hỗ trợ triển khai Kiosk. \\
+\bottomrule
+\end{longtable}
+
+\section{Chức năng chính theo từng phân hệ}
+
+\subsection{Giảng viên thao tác trên Kiosk}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Nhận diện khuôn mặt và quét RFID song song:} Camera liên tục nhận diện khuôn mặt giảng viên bằng mô hình HOG kết hợp ResNet 128D (dữ liệu đọc trực tiếp trên RAM từ \texttt{teachers\_db.npz}). Giảng viên có thể quét thẻ RFID thiết bị trước hoặc sau khi nhận diện mặt, hệ thống vẫn giữ nguyên danh sách đã quét. Nếu không nhận diện được khuôn mặt, màn hình hiện nút Quét lại mặt mà không làm mất danh sách thiết bị đang có.
+    \item \textbf{Tự động xác định chế độ Mượn hoặc Trả:} Sau khi nhận diện xong giảng viên, hệ thống kiểm tra phiếu mượn đang hoạt động (\texttt{active}). Nếu chưa có phiếu thì tự động vào chế độ \textbf{Mượn}; nếu đang có phiếu thì tự động vào chế độ \textbf{Trả} và hiển thị danh sách thiết bị cần hoàn trả. Khi Kiosk chạy offline và chưa có dữ liệu cache của giảng viên đó, màn hình hiện nút chuyển tay giữa Mượn và Trả.
+    \item \textbf{Mượn thiết bị:} Chỉ chấp nhận thiết bị đang ở trạng thái sẵn sàng (\texttt{available}) và thuộc cùng giảng đường với Kiosk. Khi xác nhận, thiết bị chuyển sang trạng thái đang mượn (\texttt{borrowed}) và hệ thống tạo một phiếu giao dịch \texttt{active}.
+    \item \textbf{Trả thiết bị:} Giảng viên có thể xác nhận trả từng món bằng cách \textbf{quét lại thẻ RFID} hoặc \textbf{chạm nút tích chọn trả} trên màn hình. Món đã được xác nhận trả sẽ chuyển sang màu xanh lá. Nếu giảng viên trả tại khác tòa nhà so với nơi đã mượn, Kiosk sẽ cảnh báo và khóa nút xác nhận.
+    \item \textbf{Báo hỏng hoặc báo mất khi trả:} Chạm vào dòng thiết bị chưa trả để mở hộp thoại chọn nhanh (Báo hỏng, Báo mất, Hủy báo sự cố hoặc Đóng) hoàn toàn không cần nhập chữ. Khi hoàn tất phiên trả, cả việc đóng phiếu và cập nhật sự cố được gửi trong cùng một yêu cầu duy nhất lên máy chủ.
+    \item \textbf{Cảnh báo trả thiếu và quản lý phiên:} Nếu vẫn còn thiết bị chưa được quét trả và chưa báo sự cố, Kiosk bật cảnh báo cho giảng viên chọn tiếp hoặc vẫn xác nhận trả. Ngoài ra, hệ thống hỗ trợ bỏ món vừa quét, hủy phiên và tự động đặt lại về màn hình chờ sau 25 giây không thao tác (hoặc 5 giây sau màn hình kết quả).
+\end{itemize}
+
+\subsection{Cán bộ quản lý tòa nhà trên Kiosk (Thẻ Master Key)}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Đăng nhập bằng thẻ Master Key:} Quẹt thẻ RFID Master Key được gán đúng cho tòa nhà hiện tại (\texttt{lectureHall.code == KIOSK\_HALL\_CODE}). Thẻ của tòa nhà khác sẽ bị từ chối.
+    \item \textbf{Xem và tìm nhanh thiết bị:} Chỉ hiển thị thiết bị thuộc tòa nhà mình, hỗ trợ lọc theo trạng thái/loại thiết bị và sắp xếp theo nhiều tiêu chí. Khi đang ở bảng danh sách, quẹt thẻ RFID của thiết bị bất kỳ sẽ tự động chọn và cuộn tới đúng dòng đó.
+    \item \textbf{Thêm, sửa, xóa thiết bị không dùng bàn phím:} Khi thêm mới, quản lý quẹt thẻ RFID chưa đăng ký rồi chọn loại thiết bị và phòng (hoặc Dùng chung) từ danh sách thả xuống; tên thiết bị được tự động sinh theo loại và số thứ tự. Khi sửa, quản lý chỉ cần chọn lại loại, phòng/dùng chung và trạng thái; nếu chuyển về Sẵn sàng, hệ thống tự xóa thông tin sự cố hiện hành và đóng các bản ghi sự cố đang mở. Việc xóa thiết bị có hộp thoại xác nhận và bị chặn nếu thiết bị đang được mượn.
+    \item \textbf{Xem lịch sử và xử lý sự cố:} Hiển thị 20 giao dịch gần nhất của tòa nhà (có nhãn \texttt{OFFLINE} nếu chưa đồng bộ). Màn hình sự cố tách riêng các thiết bị đang ở trạng thái hỏng hoặc mất kèm người báo, thời gian báo và ghi chú; quản lý có thể lọc, sắp xếp và nhấn Đã sửa / Sẵn sàng để khôi phục thiết bị.
+\end{itemize}
+
+\subsection{Quản trị viên trên Web Admin (chạy cục bộ)}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Quản lý Giảng viên:} Tìm kiếm theo tên, mã giảng viên, khoa hoặc UUID; lọc theo tình trạng đang mượn / chưa mượn; sắp xếp theo tên, mã hoặc ưu tiên người đang mượn. Quy trình thêm mới gồm 2 bước: nhập thông tin cá nhân rồi chụp webcam hoặc tải ảnh chân dung; máy chủ gọi script AI trích xuất vector 128D, kiểm tra đúng một khuôn mặt, chống trùng mặt và cập nhật \texttt{teachers\_db.npz}. Hỗ trợ xem ảnh chân dung, khóa/mở khóa, xóa giảng viên (gỡ luôn dữ liệu khuôn mặt) và hiển thị cảnh báo quá hạn cạnh giảng viên đang giữ đồ quá hạn.
+    \item \textbf{Quản lý Thiết bị:} Tìm kiếm và lọc toàn hệ thống theo giảng đường, loại thiết bị và trạng thái; sắp xếp theo nhiều cột; hiển thị nhanh người báo và thời gian nếu thiết bị đang hỏng hoặc mất. Hỗ trợ thêm thiết bị 2 bước (nhập thông tin rồi quét RFID), \textbf{sửa thông tin thiết bị} (đổi tên, loại, giảng đường, phòng hoặc Chung tòa nhà, ghi chú, trạng thái --- khóa đổi trạng thái khi đang được mượn), xóa thiết bị và \textbf{xuất file CSV}.
+    \item \textbf{Quản lý Giao dịch:} Tìm kiếm, lọc theo trạng thái (\texttt{active}, \texttt{completed}, \texttt{cancelled} và lọc riêng \textbf{quá hạn} theo số giờ hạn trả cấu hình trực tiếp trên giao diện, lưu trong \texttt{localStorage}), sắp xếp, bật/tắt tự làm mới mỗi 5 giây, hủy phiếu đang mượn (hoàn thiết bị về trạng thái sẵn sàng) và \textbf{xuất file CSV}.
+    \item \textbf{Thống kê và Lịch sử sự cố:} Cung cấp các thẻ số liệu tổng hợp (tổng thiết bị theo từng trạng thái, tổng giao dịch đang mượn/quá hạn/hoàn tất, tổng sự cố đang mở/đã khắc phục), bảng \textbf{Top 5 thiết bị gặp sự cố nhiều nhất}, bảng \textbf{Top 5 giảng viên mượn nhiều nhất}, và bảng \textbf{Lịch sử sự cố đầy đủ} lấy từ bảng \texttt{equipment\_incidents} (lưu giữ cả sự cố đang mở và đã khắc phục). Hỗ trợ lọc theo trạng thái/loại sự cố, đánh dấu Đã sửa trực tiếp trên web và \textbf{xuất file CSV} (định dạng UTF-8 BOM để mở đúng tiếng Việt trong Excel).
+\end{itemize}
+
+\subsection{Hệ thống nền Offline-First và Đồng bộ dữ liệu}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Tự động chuyển sang chế độ Offline:} Khi mất mạng, máy chủ không phản hồi, trả lỗi \texttt{502-504} hoặc trong hàng đợi vẫn còn lệnh chưa đồng bộ xong, mọi thao tác đọc và ghi tại Kiosk chuyển sang cơ sở dữ liệu cục bộ SQLite WAL và xếp lệnh vào hàng đợi \texttt{sync\_queue} theo thứ tự vào trước ra trước (FIFO).
+    \item \textbf{Tự động đồng bộ khi có mạng lại:} Tiến trình nền \texttt{SyncWorker} định kỳ kiểm tra kết nối (tự dò lại địa chỉ IP máy chủ nếu thay đổi qua DHCP). Khi kết nối ổn định, hệ thống đẩy tuần tự từng lệnh trong hàng đợi kèm mã giao dịch chống trùng lặp (\texttt{clientTxId}) và thời điểm thao tác thực tế tại Kiosk (\texttt{occurredAt}), sau đó mới kéo lại dữ liệu chuẩn từ PostgreSQL.
+    \item \textbf{Cách ly xung đột dữ liệu:} Nếu một lệnh bị máy chủ từ chối với lỗi nghiệp vụ \texttt{4xx}, lệnh đó được đánh dấu là \texttt{CONFLICT} để không làm tắc các lệnh phía sau trong hàng đợi.
+    \item \textbf{Tự động cập nhật dữ liệu khuôn mặt:} Khi online, Kiosk định kỳ kiểm tra thông tin file \texttt{teachers\_db.npz} trên máy chủ; nếu có thay đổi từ Web Admin thì tự động tải về và nạp lại vào bộ nhớ RAM mà không cần khởi động lại ứng dụng.
+\end{itemize}
+
+\section{Các Luồng nghiệp vụ cốt lõi}
+
+\subsection{Luồng Mượn, Trả và Báo sự cố tại Kiosk}
+
+Sơ đồ dưới đây mô tả luồng xử lý chính khi giảng viên hoặc quản lý tiếp cận Kiosk từ màn hình chờ sẵn sàng (\texttt{UNIFIED\_READY}).
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}[t]{0.60\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.52\textheight,keepaspectratio]{images/fig2_kiosk_flow.png}
+        \caption{Nhận diện và xác định chế độ tại Kiosk}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.36\textwidth}
+        \centering
+        \includegraphics[width=\linewidth,height=0.52\textheight,keepaspectratio]{images/fig2b_kiosk_return.png}
+        \caption{Luồng trả và báo sự cố}
+    \end{minipage}
+\end{figure}
+
+Trong luồng trả thiết bị, toàn bộ thao tác đóng phiếu, cập nhật trạng thái thiết bị (\texttt{available}, \texttt{damaged}, \texttt{lost}) và ghi bản ghi vào bảng lịch sử sự cố \texttt{equipment\_incidents} đều diễn ra nguyên tử trong cùng một giao dịch cơ sở dữ liệu. Riêng thiết bị trả thiếu sẽ được đánh dấu \texttt{missing} trên phiếu giao dịch và tự động chuyển sang trạng thái \texttt{lost} kèm lý do \textit{"Trả thiếu thiết bị khi hoàn trả"} để không bị kẹt ở trạng thái đang mượn và hiện ngay trong danh sách sự cố của quản lý.
+
+\subsection{Vòng đời Thiết bị, Giao dịch và Lịch sử sự cố}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{images/fig3_equipment_lifecycle.png}
+    \caption{Vòng đời trạng thái thiết bị}
+\end{figure}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Trạng thái phiếu giao dịch (\texttt{transactions.status}):} Một phiếu luôn được tạo với loại \texttt{borrow} và trạng thái \texttt{active}. Khi hoàn trả, phiếu chuyển sang \texttt{completed}; nếu quản trị viên hủy trên Web Admin, phiếu chuyển sang \texttt{cancelled} và toàn bộ thiết bị trong phiếu được hoàn về \texttt{available}.
+    \item \textbf{Trạng thái từng thiết bị trong phiếu (\texttt{transaction\_items.item\_status}):} Gồm \texttt{borrowed} (đang mượn), \texttt{returned} (đã trả đúng), \texttt{damaged} (báo hỏng khi trả), \texttt{lost} (báo mất khi trả), \texttt{missing} (mượn nhưng không quét trả và không báo sự cố) và \texttt{wrong} (quét nhầm thiết bị không thuộc phiếu).
+    \item \textbf{Trạng thái lịch sử sự cố (\texttt{equipment\_incidents.status}):} Mỗi lần phát sinh hỏng, mất hoặc trả thiếu đều tạo một bản ghi mới với trạng thái \texttt{open} (kèm người báo, thời gian báo, lý do và mã phiếu nếu có). Khi thiết bị được đánh dấu Sẵn sàng trở lại, các bản ghi \texttt{open} của thiết bị đó tự động chuyển sang \texttt{resolved} và lưu thời điểm khắc phục, nhờ đó toàn bộ lịch sử sự cố cũ vẫn được giữ nguyên.
+\end{itemize}
+
+\subsection{Luồng hoạt động Offline-First và Đồng bộ FIFO}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\textwidth]{images/fig4_offline_sync.png}
+    \caption{Cơ chế chuyển đổi chế độ Offline-First và đồng bộ FIFO}
+\end{figure}
+
+Cơ chế này đảm bảo ngay cả khi mạng bị rớt ngay sau khi máy chủ vừa lưu thành công nhưng phản hồi chưa kịp về Kiosk, lần gửi lại sau đó với cùng \texttt{clientTxId} vẫn trả về kết quả giao dịch cũ mà không tạo trùng dữ liệu.
+
+\section{Quy tắc nghiệp vụ và Phạm vi áp dụng}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Giới hạn phiếu mượn:} Mỗi giảng viên tại một thời điểm chỉ có tối đa một phiếu mượn đang ở trạng thái \texttt{active}.
+    \item \textbf{Ràng buộc tòa nhà khi mượn và trả:} Thiết bị mượn phải đang sẵn sàng và thuộc cùng giảng đường với Kiosk; khi trả, bắt buộc phải hoàn trả tại đúng tòa nhà đã mượn (được kiểm tra đồng bộ trên giao diện Kiosk, bộ đệm offline \texttt{OfflineStore} và API máy chủ).
+    \item \textbf{Chống tranh chấp đồng thời:} Thao tác mượn thiết bị sử dụng khóa bi quan (\texttt{pessimistic\_write}) trên PostgreSQL để ngăn hai Kiosk cùng cho mượn một thiết bị tại cùng thời điểm.
+    \item \textbf{Tính nguyên tử và lưu vết sự cố:} Trả thiết bị và báo hỏng/mất được xử lý trong một yêu cầu duy nhất. Mọi lần báo hỏng, báo mất hoặc trả thiếu đều ghi bản ghi mới vào bảng \texttt{equipment\_incidents} để tra cứu lịch sử về sau.
+    \item \textbf{Chống trùng lặp:} Đăng ký giảng viên mới chỉ chấp nhận ảnh có đúng một khuôn mặt và không trùng với khuôn mặt đã tồn tại trong cơ sở dữ liệu. Đồng bộ offline sử dụng \texttt{clientTxId} (khi mượn) và \texttt{returnClientTxId} (khi trả) có ràng buộc duy nhất (UNIQUE index) để đảm bảo không ghi trùng giao dịch.
+    \item \textbf{Bảo vệ toàn vẹn khi xóa:} Hệ thống chặn xóa thiết bị đang ở trạng thái \texttt{borrowed} (cả online lẫn offline) và chặn xóa giảng viên đang có phiếu mượn \texttt{active}.
+    \item \textbf{Phạm vi vận hành đã thống nhất:} Toàn bộ thao tác tại Kiosk thực hiện bằng cảm ứng, camera và thẻ RFID (không dùng bàn phím). Chấp nhận xác nhận trả bằng quét lại thẻ RFID hoặc chạm nút tích chọn trả trên màn hình. Web Admin được vận hành cục bộ trong mạng nội bộ và không triển khai màn hình đăng nhập.
+\end{itemize}
+
+\end{document}

@@ -17,6 +17,7 @@ import { LectureHall } from '../lecture-halls/lecture-hall.entity.js';
 import { Manager, ManagerStatus } from '../managers/manager.entity.js';
 import { Teacher, TeacherRole, TeacherStatus } from '../teachers/teacher.entity.js';
 import { Equipment, EquipmentStatus } from '../equipments/equipment.entity.js';
+import { EquipmentIncident } from '../equipments/equipment-incident.entity.js';
 import { Transaction } from '../transactions/transaction.entity.js';
 import { TransactionItem } from '../transactions/transaction-item.entity.js';
 
@@ -34,6 +35,7 @@ const ds = new DataSource({
     Manager,
     Teacher,
     Equipment,
+    EquipmentIncident,
     Transaction,
     TransactionItem,
   ],

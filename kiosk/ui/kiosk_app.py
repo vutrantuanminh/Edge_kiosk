@@ -332,6 +332,7 @@ class KioskUI(QMainWindow):
         self.current_teacher: Optional[Dict[str, Any]] = None
         self.face_failed = False
         self._offline_mode_uncertain = False
+        self._wrong_return_hall_msg = ""
         self.auto_mode = ""  # "", "MUON", "TRA"
         self.scanned_equipments: List[Dict[str, Any]] = []
         self.expected_borrow_items: List[Dict[str, Any]] = []
@@ -340,6 +341,7 @@ class KioskUI(QMainWindow):
         self._incident_list_data: List[Dict[str, Any]] = []
         self._face_lookup_seq = 0
         self._tx_in_flight = False
+        self._wrong_return_hall_msg = ""
         self._face_reload_lock = threading.Lock()
 
         # Trang thai Quan ly toa nha
@@ -1270,6 +1272,7 @@ class KioskUI(QMainWindow):
         self.current_teacher = teacher
         self.face_failed = False
         self._offline_mode_uncertain = False
+        self._wrong_return_hall_msg = ""
         self.auto_mode = ""
         self.expected_borrow_items = []
         self.camera_thread.set_ai_enabled(False)
@@ -1316,6 +1319,7 @@ class KioskUI(QMainWindow):
             self.current_teacher["id"] = teacher_snapshot["id"]
 
         self.expected_borrow_items = []
+        self._wrong_return_hall_msg = ""
         if isinstance(active_tx, dict) and active_tx.get("items"):
             self._offline_mode_uncertain = False
             self.auto_mode = "TRA"
@@ -1323,7 +1327,21 @@ class KioskUI(QMainWindow):
                 eq = it.get("equipment")
                 if eq:
                     self.expected_borrow_items.append(eq)
-            self.status_bar.setText("Đã nhận diện. Chế độ: Trả thiết bị.")
+            tx_hall_info = active_tx.get("lectureHall") or {}
+            tx_hall_id = active_tx.get("lectureHallId") or tx_hall_info.get("id")
+            tx_hall_code = (tx_hall_info.get("code") or "").strip().upper()
+            wrong_hall = False
+            if self.current_hall_id and tx_hall_id and str(tx_hall_id) != str(self.current_hall_id):
+                wrong_hall = True
+            elif self.current_hall_code and tx_hall_code and tx_hall_code != self.current_hall_code:
+                wrong_hall = True
+            if wrong_hall:
+                tx_hall_name = tx_hall_info.get("name") or tx_hall_code or "giảng đường khác"
+                tx_hall_label = f"{tx_hall_name} ({tx_hall_code})" if tx_hall_code and tx_hall_code not in tx_hall_name else tx_hall_name
+                self._wrong_return_hall_msg = f"Phiếu mượn thuộc {tx_hall_label} — vui lòng trả tại tòa nhà đó."
+                self.status_bar.setText(self._wrong_return_hall_msg)
+            else:
+                self.status_bar.setText("Đã nhận diện. Chế độ: Trả thiết bị.")
         else:
             self.auto_mode = "MUON"
             self._offline_mode_uncertain = not self.data_manager.is_online
@@ -1351,19 +1369,38 @@ class KioskUI(QMainWindow):
         self.refresh_unified_view()
         self._arm_session_timeout()
 
+    def _is_same_hall_equipment(self, eq: Dict[str, Any]) -> bool:
+        """Kiểm tra thiết bị có thuộc giảng đường hiện tại của Kiosk không."""
+        eq_hall_id = eq.get("lectureHallId") or (eq.get("lectureHall") or {}).get("id")
+        if self.current_hall_id and eq_hall_id:
+            return str(eq_hall_id) == str(self.current_hall_id)
+        eq_hall_code = ((eq.get("lectureHall") or {}).get("code") or "").strip().upper()
+        if self.current_hall_code and eq_hall_code:
+            return eq_hall_code == self.current_hall_code
+        return True
+
     def _reconcile_buffered_equipments_for_borrow(self):
         """Loc lai cac mon da quet truoc khi mat xong neu che do la MUON."""
         valid = []
-        rejected = []
+        rejected_status = []
+        rejected_hall = []
         for eq in self.scanned_equipments:
             st = eq.get("status")
-            if st == "available":
-                valid.append(eq)
+            label = eq.get("name") or eq.get("epc")
+            if st != "available":
+                rejected_status.append(label)
+            elif not self._is_same_hall_equipment(eq):
+                rejected_hall.append(label)
             else:
-                rejected.append(eq.get("name") or eq.get("epc"))
+                valid.append(eq)
         self.scanned_equipments = valid
-        if rejected:
-            self.status_bar.setText(f"Đã bỏ thiết bị không sẵn sàng: {', '.join(rejected)}.")
+        msgs = []
+        if rejected_status:
+            msgs.append(f"không sẵn sàng: {', '.join(rejected_status)}")
+        if rejected_hall:
+            msgs.append(f"khác giảng đường {self.current_hall_code}: {', '.join(rejected_hall)}")
+        if msgs:
+            self.status_bar.setText(f"Đã bỏ thiết bị {'; '.join(msgs)}.")
         else:
             self.status_bar.setText("Đã nhận diện. Chế độ: Mượn thiết bị.")
 
@@ -1386,6 +1423,7 @@ class KioskUI(QMainWindow):
         self.current_teacher = None
         self.face_failed = False
         self._offline_mode_uncertain = False
+        self._wrong_return_hall_msg = ""
         self.auto_mode = ""
         self.expected_borrow_items = []
         self.camera_thread.resume_face_scan()
@@ -1454,6 +1492,9 @@ class KioskUI(QMainWindow):
                     return
                 if st in ("damaged", "maintenance", "lost"):
                     self.status_bar.setText(f"'{eq.get('name')}' đang ở trạng thái {st}.")
+                    return
+                if not self._is_same_hall_equipment(eq):
+                    self.status_bar.setText(f"'{eq.get('name')}' không thuộc giảng đường {self.current_hall_code}.")
                     return
 
             self.scanned_equipments.append(eq)
@@ -1530,10 +1571,16 @@ class KioskUI(QMainWindow):
                 )
                 self.lbl_rfid_title.setText(f"Thiết bị mượn ({len(self.scanned_equipments)})")
             elif self.auto_mode == "TRA":
-                self.lbl_mode_badge.setText("Tự động: TRẢ")
-                self.lbl_mode_badge.setStyleSheet(
-                    "background-color: #dbeafe; color: #1e40af; padding: 3px 10px; border-radius: 4px; border: 1px solid #93c5fd;"
-                )
+                if self._wrong_return_hall_msg:
+                    self.lbl_mode_badge.setText("Sai tòa nhà trả")
+                    self.lbl_mode_badge.setStyleSheet(
+                        "background-color: #fee2e2; color: #991b1b; padding: 3px 10px; border-radius: 4px; border: 1px solid #fca5a5;"
+                    )
+                else:
+                    self.lbl_mode_badge.setText("Tự động: TRẢ")
+                    self.lbl_mode_badge.setStyleSheet(
+                        "background-color: #dbeafe; color: #1e40af; padding: 3px 10px; border-radius: 4px; border: 1px solid #93c5fd;"
+                    )
                 self.lbl_rfid_title.setText(f"Đối soát trả ({len(self.scanned_equipments)})")
             else:
                 self.lbl_mode_badge.setText("Đang kiểm tra...")
@@ -1598,6 +1645,10 @@ class KioskUI(QMainWindow):
         if self._tx_in_flight:
             self.btn_confirm.setText("Đang xử lý giao dịch...")
             self.btn_confirm.setStyleSheet(self._btn_style("primary"))
+            self.btn_confirm.setEnabled(False)
+        elif self.current_teacher and self.auto_mode == "TRA" and self._wrong_return_hall_msg:
+            self.btn_confirm.setText("Vui lòng trả đúng tòa đã mượn")
+            self.btn_confirm.setStyleSheet(self._btn_style("danger"))
             self.btn_confirm.setEnabled(False)
         elif self.current_teacher and self.auto_mode in ("MUON", "TRA") and (has_items or has_incidents):
             if self.auto_mode == "MUON":
@@ -1905,6 +1956,9 @@ class KioskUI(QMainWindow):
             return
         if self.auto_mode not in ("MUON", "TRA"):
             return
+        if self.auto_mode == "TRA" and self._wrong_return_hall_msg:
+            self.status_bar.setText(self._wrong_return_hall_msg)
+            return
 
         tid = str(self.current_teacher.get("id", "")).strip()
         uuid_pattern = r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
@@ -1980,34 +2034,36 @@ class KioskUI(QMainWindow):
                     self.sync_bridge.tx_finished.emit(True, mode_snap, res, "", resolved_hall)
                 else:
                     epcs = [eq.get("epc") for eq in equipments_snap if eq.get("epc")]
+                    reporter_name = (teacher_snap.get("name") or "").strip()
+                    reporter_code = (teacher_snap.get("employeeCode") or "").strip()
+                    reporter = (
+                        f"{reporter_name} ({reporter_code})".strip()
+                        if reporter_code
+                        else (reporter_name or "Giảng viên")
+                    )
+                    incidents_payload = []
+                    for inc in incidents_snap.values():
+                        eq_obj = inc.get("equipment") or {}
+                        inc_epc = (eq_obj.get("epc") or "").strip().upper()
+                        if not inc_epc:
+                            continue
+                        inc_status = inc.get("status", "damaged")
+                        incidents_payload.append(
+                            {
+                                "epc": inc_epc,
+                                "status": inc_status,
+                                "reportedBy": reporter,
+                                "reason": inc.get("reason")
+                                or ("Báo mất khi trả" if inc_status == "lost" else "Báo hỏng khi trả"),
+                            }
+                        )
                     res = self.data_manager.return_equipments(
                         teacher=teacher_snap,
                         scanned_epc_list=epcs,
-                        allow_empty=bool(incidents_snap),
+                        allow_empty=bool(incidents_payload),
+                        incidents=incidents_payload,
+                        lecture_hall_id=target_hall_id,
                     )
-                    reported_count = 0
-                    if incidents_snap:
-                        reporter_name = teacher_snap.get("name") or ""
-                        reporter_code = teacher_snap.get("employeeCode") or ""
-                        reporter = f"{reporter_name} ({reporter_code})".strip() if reporter_code else reporter_name
-                        report_time = utc_now_iso()
-                        for inc in incidents_snap.values():
-                            eq_obj = inc.get("equipment") or {}
-                            eq_id = eq_obj.get("id")
-                            if not eq_id:
-                                continue
-                            self.data_manager.update_equipment(
-                                eq_id,
-                                {
-                                    "status": inc.get("status", "damaged"),
-                                    "reportedBy": reporter or "Giáo viên",
-                                    "reportedAt": report_time,
-                                    "reportReason": inc.get("reason") or "",
-                                },
-                            )
-                            reported_count += 1
-                    if isinstance(res, dict):
-                        res["reportedIncidentsCount"] = reported_count
                     self.sync_bridge.tx_finished.emit(True, mode_snap, res, "", resolved_hall)
             except (OfflineBusinessError, BackendAPIError) as e:
                 self.sync_bridge.tx_finished.emit(False, mode_snap, None, str(e), resolved_hall)
@@ -2042,18 +2098,21 @@ class KioskUI(QMainWindow):
             self._show_result_screen(title, body, is_error=False)
         else:
             returned_count = 0
+            reported_count = 0
             missing_count = 0
             wrong_count = 0
             for it in res_dict.get("items") or []:
                 st = (it.get("itemStatus") or "").upper()
                 if st == "RETURNED":
                     returned_count += 1
+                elif st in ("DAMAGED", "LOST"):
+                    reported_count += 1
                 elif st == "MISSING":
                     missing_count += 1
                 elif st == "WRONG":
                     wrong_count += 1
 
-            reported_count = int(res_dict.get("reportedIncidentsCount") or 0)
+            reported_count = max(reported_count, int(res_dict.get("reportedIncidentsCount") or 0))
             title = "Trả hoàn tất (Offline)" if is_offline else "Trả thiết bị hoàn tất"
             lines = [
                 f"Giáo viên: {teacher_name}",
@@ -2294,10 +2353,9 @@ class KioskUI(QMainWindow):
         data: Dict[str, Any] = {
             "name": name,
             "type": self.combo_edit_type.currentText(),
+            "room": room,
             "status": new_status,
         }
-        if room is not None:
-            data["room"] = room
         if new_status == "available":
             data["reportedBy"] = None
             data["reportedAt"] = None
@@ -2504,6 +2562,7 @@ class KioskUI(QMainWindow):
         self.current_manager = None
         self.face_failed = False
         self._offline_mode_uncertain = False
+        self._wrong_return_hall_msg = ""
         self.auto_mode = ""
         self.scanned_equipments = []
         self.expected_borrow_items = []

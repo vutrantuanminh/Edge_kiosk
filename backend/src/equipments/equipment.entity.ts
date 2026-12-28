@@ -13,6 +13,7 @@ import {
 import { TransactionItem } from '../transactions/transaction-item.entity.js';
 import { LectureHall } from '../lecture-halls/lecture-hall.entity.js';
 import { Manager } from '../managers/manager.entity.js';
+import { EquipmentIncident } from './equipment-incident.entity.js';
 
 export enum EquipmentStatus {
   AVAILABLE = 'available',
@@ -87,4 +88,7 @@ export class Equipment {
 
   @OneToMany(() => TransactionItem, (item) => item.equipment)
   transactionItems: Relation<TransactionItem[]>;
+
+  @OneToMany(() => EquipmentIncident, (inc) => inc.equipment)
+  incidents: Relation<EquipmentIncident[]>;
 }

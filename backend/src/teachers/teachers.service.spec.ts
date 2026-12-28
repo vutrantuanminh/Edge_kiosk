@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TeachersService } from './teachers.service.js';
 import { Teacher, TeacherRole, TeacherStatus } from './teacher.entity.js';
-import { NotFoundException, ConflictException } from '@nestjs/common';
+import { NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 
 describe('TeachersService', () => {
   let service: TeachersService;
@@ -172,6 +172,7 @@ describe('TeachersService', () => {
   describe('remove', () => {
     it('should delete teacher and cascade transactions if any', async () => {
       mockTeacherRepo.findOneBy.mockResolvedValue({ ...mockTeacher });
+      mockTxRepo.count.mockResolvedValue(0);
       mockTxRepo.find = vi.fn().mockResolvedValue([{ id: 'tx-1' }]);
       mockTxRepo.remove = vi.fn().mockResolvedValue([{ id: 'tx-1' }]);
 
@@ -184,12 +185,23 @@ describe('TeachersService', () => {
 
     it('should delete teacher when 0 transactions exist', async () => {
       mockTeacherRepo.findOneBy.mockResolvedValue({ ...mockTeacher });
+      mockTxRepo.count.mockResolvedValue(0);
       mockTxRepo.find = vi.fn().mockResolvedValue([]);
 
       const result = await service.remove(mockTeacher.id);
       expect(result.success).toBe(true);
       expect(result.action).toBe('deleted');
       expect(mockTeacherRepo.remove).toHaveBeenCalled();
+    });
+
+    it('should throw BadRequestException when teacher has active transactions', async () => {
+      mockTeacherRepo.findOneBy.mockResolvedValue({ ...mockTeacher });
+      mockTxRepo.count.mockResolvedValue(1);
+      mockTxRepo.find = vi.fn();
+
+      await expect(service.remove(mockTeacher.id)).rejects.toThrow(BadRequestException);
+      expect(mockTxRepo.find).not.toHaveBeenCalled();
+      expect(mockTeacherRepo.remove).not.toHaveBeenCalled();
     });
   });
 

@@ -1,11 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { EquipmentsService } from './equipments.service.js';
 import { Equipment, EquipmentStatus } from './equipment.entity.js';
+import { IncidentStatus, IncidentType } from './equipment-incident.entity.js';
 import { NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 
 describe('EquipmentsService', () => {
   let service: EquipmentsService;
   let mockEquipmentRepo: any;
+  let mockIncidentRepo: any;
   let mockDataSource: any;
 
   const mockEquipment: Equipment = {
@@ -83,7 +85,14 @@ describe('EquipmentsService', () => {
       }),
     };
 
-    service = new EquipmentsService(mockEquipmentRepo, mockDataSource);
+    mockIncidentRepo = {
+      find: vi.fn().mockResolvedValue([]),
+      create: vi.fn((arg: any) => ({ ...arg })),
+      save: vi.fn(async (arg: any) => ({ id: 'inc-1', ...arg })),
+      update: vi.fn().mockResolvedValue({ affected: 1 }),
+    };
+
+    service = new EquipmentsService(mockEquipmentRepo, mockDataSource, mockIncidentRepo);
   });
 
   describe('findAll', () => {
@@ -199,6 +208,59 @@ describe('EquipmentsService', () => {
       expect(result.status).toBe(EquipmentStatus.DAMAGED);
     });
 
+    it('should update incident fields and clear them when returning to AVAILABLE', async () => {
+      mockEquipmentRepo.findOneBy.mockResolvedValue(currentEquipment);
+      const reportTime = '2026-12-21T09:00:00.000Z';
+
+      const damaged = await service.update(currentEquipment.id, {
+        status: EquipmentStatus.DAMAGED,
+        reportedBy: 'Nguyễn Văn A (GV001)',
+        reportedAt: reportTime,
+        reportReason: 'Báo hỏng khi trả',
+        room: null,
+      });
+
+      expect(damaged.status).toBe(EquipmentStatus.DAMAGED);
+      expect(damaged.reportedBy).toBe('Nguyễn Văn A (GV001)');
+      expect(damaged.reportedAt).toEqual(new Date(reportTime));
+      expect(damaged.reportReason).toBe('Báo hỏng khi trả');
+      expect(damaged.room).toBeNull();
+      expect(mockIncidentRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          equipmentId: currentEquipment.id,
+          incidentType: IncidentType.DAMAGED,
+          status: IncidentStatus.OPEN,
+          reportedBy: 'Nguyễn Văn A (GV001)',
+          reason: 'Báo hỏng khi trả',
+        }),
+      );
+      expect(mockIncidentRepo.save).toHaveBeenCalled();
+
+      currentEquipment.status = EquipmentStatus.DAMAGED;
+      const resolved = await service.update(currentEquipment.id, {
+        status: EquipmentStatus.AVAILABLE,
+      });
+
+      expect(resolved.status).toBe(EquipmentStatus.AVAILABLE);
+      expect(resolved.reportedBy).toBeNull();
+      expect(resolved.reportedAt).toBeNull();
+      expect(resolved.reportReason).toBeNull();
+      expect(mockIncidentRepo.update).toHaveBeenCalledWith(
+        { equipmentId: currentEquipment.id, status: IncidentStatus.OPEN },
+        expect.objectContaining({ status: IncidentStatus.RESOLVED }),
+      );
+    });
+
+    it('should return incident history via findAllIncidents', async () => {
+      const incidents = [{ id: 'inc-1', incidentType: IncidentType.DAMAGED, status: IncidentStatus.OPEN }];
+      mockIncidentRepo.find.mockResolvedValue(incidents);
+      const res = await service.findAllIncidents(IncidentStatus.OPEN);
+      expect(res).toEqual(incidents);
+      expect(mockIncidentRepo.find).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { status: IncidentStatus.OPEN } }),
+      );
+    });
+
     it('should throw ConflictException if new epc is taken', async () => {
       mockEquipmentRepo.findOneBy
         .mockResolvedValueOnce(currentEquipment) // First call: findById
@@ -215,6 +277,15 @@ describe('EquipmentsService', () => {
       mockEquipmentRepo.findOneBy.mockResolvedValue(mockEquipment);
       await expect(service.remove(mockEquipment.id)).resolves.not.toThrow();
       expect(mockDataSource.transaction).toHaveBeenCalled();
+    });
+
+    it('should throw BadRequestException when trying to remove a BORROWED equipment', async () => {
+      mockEquipmentRepo.findOneBy.mockResolvedValue({
+        ...mockEquipment,
+        status: EquipmentStatus.BORROWED,
+      });
+      await expect(service.remove(mockEquipment.id)).rejects.toThrow(BadRequestException);
+      expect(mockDataSource.transaction).not.toHaveBeenCalled();
     });
 
     it('should throw NotFoundException if equipment does not exist', async () => {

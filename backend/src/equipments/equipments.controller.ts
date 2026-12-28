@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { EquipmentsService } from './equipments.service.js';
 import { Equipment } from './equipment.entity.js';
+import { EquipmentIncident, IncidentStatus } from './equipment-incident.entity.js';
 import { CreateEquipmentDto } from './dto/create-equipment.dto.js';
 import { UpdateEquipmentDto } from './dto/update-equipment.dto.js';
 import { QueryEquipmentDto } from './dto/query-equipment.dto.js';
@@ -37,6 +38,18 @@ export class EquipmentsController {
   @Get('scan/hardware')
   scanHardware(): Promise<{ success: boolean; epc?: string; message: string }> {
     return this.equipmentsService.scanRfidHardware();
+  }
+
+  /** Toàn bộ lịch sử sự cố thiết bị (phải khai báo TRƯỚC @Get(':id')) */
+  @Get('incidents')
+  findAllIncidents(@Query('status') status?: IncidentStatus): Promise<EquipmentIncident[]> {
+    return this.equipmentsService.findAllIncidents(status);
+  }
+
+  /** Lịch sử sự cố của một thiết bị cụ thể */
+  @Get(':id/incidents')
+  findEquipmentIncidents(@Param('id') id: string): Promise<EquipmentIncident[]> {
+    return this.equipmentsService.findIncidentsByEquipment(id);
   }
 
   @Get(':id')

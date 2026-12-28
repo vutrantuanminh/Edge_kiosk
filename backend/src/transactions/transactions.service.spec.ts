@@ -215,6 +215,156 @@ describe('TransactionsService (Offline Sync & Idempotency)', () => {
     expect(activeTx.items[0].itemStatus).toBe(ItemStatus.RETURNED);
   });
 
+  it('processReturn atomically handles returned, damaged, lost incidents, and missing items', async () => {
+    mockTxRepo.findOne.mockResolvedValue(null);
+
+    const eqReturned = {
+      id: 'eq-ret',
+      epc: 'EPC-RET-1',
+      status: EquipmentStatus.BORROWED,
+      reportedBy: 'Old',
+      reportedAt: new Date('2026-01-01T00:00:00Z'),
+      reportReason: 'Old reason',
+    };
+    const eqDamaged = {
+      id: 'eq-dmg',
+      epc: 'EPC-DMG-1',
+      status: EquipmentStatus.BORROWED,
+      reportedBy: null as string | null,
+      reportedAt: null as Date | null,
+      reportReason: null as string | null,
+    };
+    const eqLost = {
+      id: 'eq-lst',
+      epc: 'EPC-LST-1',
+      status: EquipmentStatus.BORROWED,
+      reportedBy: null as string | null,
+      reportedAt: null as Date | null,
+      reportReason: null as string | null,
+    };
+    const eqMissing = {
+      id: 'eq-mis',
+      epc: 'EPC-MIS-1',
+      status: EquipmentStatus.BORROWED,
+      reportedBy: null as string | null,
+      reportedAt: null as Date | null,
+      reportReason: null as string | null,
+    };
+    const eqMap: Record<string, any> = {
+      'eq-ret': eqReturned,
+      'eq-dmg': eqDamaged,
+      'eq-lst': eqLost,
+      'eq-mis': eqMissing,
+    };
+
+    const activeTx: any = {
+      id: 'tx-atomic',
+      teacherId,
+      teacher: { id: teacherId, name: 'Tuấn Minh', employeeCode: 'GV001' },
+      status: TransactionStatus.ACTIVE,
+      items: [
+        { id: 'i1', equipmentId: 'eq-ret', itemStatus: ItemStatus.BORROWED, equipment: eqReturned },
+        { id: 'i2', equipmentId: 'eq-dmg', itemStatus: ItemStatus.BORROWED, equipment: eqDamaged },
+        { id: 'i3', equipmentId: 'eq-lst', itemStatus: ItemStatus.BORROWED, equipment: eqLost },
+        { id: 'i4', equipmentId: 'eq-mis', itemStatus: ItemStatus.BORROWED, equipment: eqMissing },
+      ],
+    };
+
+    const savedIncidents: any[] = [];
+    mockDataSource.transaction.mockImplementation(async (cb: any) => {
+      const manager = {
+        save: vi.fn(async (obj: any) => {
+          if (obj && obj.incidentType) {
+            savedIncidents.push(obj);
+          }
+          return obj;
+        }),
+        getRepository: vi.fn((entity: any) => {
+          if (entity.name === 'Transaction') {
+            return { findOne: vi.fn().mockResolvedValue(activeTx) };
+          }
+          if (entity.name === 'Equipment') {
+            return { findOneBy: vi.fn(async ({ id }: { id: string }) => eqMap[id] ?? null) };
+          }
+          if (entity.name === 'EquipmentIncident') {
+            return { create: vi.fn((arg: any) => ({ ...arg })) };
+          }
+          return {};
+        }),
+      };
+      return cb(manager);
+    });
+
+    const returnedAt = '2026-12-21T10:00:00.000Z';
+    const res = await service.processReturn(
+      teacherId,
+      ['epc-ret-1'],
+      'ret-atomic-1',
+      returnedAt,
+      [
+        { epc: 'epc-dmg-1', status: EquipmentStatus.DAMAGED, reason: 'Hỏng mic' },
+        { epc: 'EPC-LST-1', status: EquipmentStatus.LOST, reportedBy: 'Thầy Minh (GV001)' },
+      ],
+    );
+
+    expect(res.status).toBe(TransactionStatus.COMPLETED);
+    expect(activeTx.items[0].itemStatus).toBe(ItemStatus.RETURNED);
+    expect(eqReturned.status).toBe(EquipmentStatus.AVAILABLE);
+    expect(eqReturned.reportedBy).toBeNull();
+    expect(eqReturned.reportedAt).toBeNull();
+    expect(eqReturned.reportReason).toBeNull();
+
+    expect(activeTx.items[1].itemStatus).toBe(ItemStatus.DAMAGED);
+    expect(eqDamaged.status).toBe(EquipmentStatus.DAMAGED);
+    expect(eqDamaged.reportedBy).toBe('Tuấn Minh (GV001)');
+    expect(eqDamaged.reportedAt).toEqual(new Date(returnedAt));
+    expect(eqDamaged.reportReason).toBe('Hỏng mic');
+
+    expect(activeTx.items[2].itemStatus).toBe(ItemStatus.LOST);
+    expect(eqLost.status).toBe(EquipmentStatus.LOST);
+    expect(eqLost.reportedBy).toBe('Thầy Minh (GV001)');
+    expect(eqLost.reportedAt).toEqual(new Date(returnedAt));
+    expect(eqLost.reportReason).toBe('Báo mất khi trả');
+
+    expect(activeTx.items[3].itemStatus).toBe(ItemStatus.MISSING);
+    expect(eqMissing.status).toBe(EquipmentStatus.LOST);
+    expect(eqMissing.reportedBy).toBe('Tuấn Minh (GV001)');
+    expect(eqMissing.reportedAt).toEqual(new Date(returnedAt));
+    expect(eqMissing.reportReason).toBe('Trả thiếu thiết bị khi hoàn trả');
+
+    expect(savedIncidents).toHaveLength(3);
+    expect(savedIncidents.map((i) => i.incidentType)).toEqual(['damaged', 'lost', 'missing']);
+    expect(savedIncidents.map((i) => i.equipmentId)).toEqual(['eq-dmg', 'eq-lst', 'eq-mis']);
+  });
+
+  it('processReturn rejects returning at a different lecture hall', async () => {
+    mockTxRepo.findOne.mockResolvedValue(null);
+    const activeTx: any = {
+      id: 'tx-hall-check',
+      teacherId,
+      lectureHallId: hallId,
+      lectureHall: { id: hallId, name: 'Giảng đường A', code: 'GDA' },
+      status: TransactionStatus.ACTIVE,
+      items: [],
+    };
+    mockDataSource.transaction.mockImplementation(async (cb: any) => {
+      const manager = {
+        getRepository: vi.fn(() => ({ findOne: vi.fn().mockResolvedValue(activeTx) })),
+      };
+      return cb(manager);
+    });
+    await expect(
+      service.processReturn(
+        teacherId,
+        [],
+        'ret-wrong-hall',
+        '2026-12-21T10:00:00.000Z',
+        [],
+        '44444444-4444-4444-8444-444444444444',
+      ),
+    ).rejects.toThrow(BadRequestException);
+  });
+
   it('createBorrow rejects invalid teacher UUID', async () => {
     await expect(service.createBorrow('not-a-uuid', [equipmentId])).rejects.toThrow(BadRequestException);
   });

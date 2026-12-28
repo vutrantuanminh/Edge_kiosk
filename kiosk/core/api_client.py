@@ -115,18 +115,6 @@ class KioskAPIClient:
             raise NetworkConnectionError(f"Lỗi kết nối khi đồng bộ ({method} {endpoint}): {e}")
 
     # ==========================
-    # ADMINS (QUẢN TRỊ VIÊN KỸ THUẬT)
-    # ==========================
-    def get_admins(self) -> List[Dict[str, Any]]:
-        """Lấy danh sách tài khoản Admin kỹ thuật."""
-        try:
-            res = self.session.get(f"{self.base_url}/admins", timeout=self.timeout)
-            return self._handle_response(res)
-        except requests.RequestException as e:
-            logger.error(f"Failed to fetch admins: {e}")
-            raise NetworkConnectionError(f"Không thể kết nối đến máy chủ: {e}")
-
-    # ==========================
     # LECTURE HALLS (GIẢNG ĐƯỜNG)
     # ==========================
     def get_lecture_halls(self) -> List[Dict[str, Any]]:
@@ -538,12 +526,15 @@ class KioskAPIClient:
         scanned_epc_list: List[str],
         client_tx_id: Optional[str] = None,
         occurred_at: Optional[str] = None,
+        incidents: Optional[List[Dict[str, Any]]] = None,
+        lecture_hall_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Gửi yêu cầu trả thiết bị lên Backend.
-        Backend sẽ tự động đối soát:
+        Backend sẽ tự động đối soát nguyên tử:
           - RETURNED: Thiết bị trả đúng
-          - MISSING: Thiết bị mượn nhưng chưa quét trả
+          - DAMAGED / LOST: Thiết bị báo hỏng / báo mất khi trả
+          - MISSING: Thiết bị mượn nhưng chưa quét/chưa báo khi trả
           - WRONG: Thiết bị quét nhầm không thuộc lượt mượn
         """
         payload: Dict[str, Any] = {
@@ -554,6 +545,10 @@ class KioskAPIClient:
             payload["clientTxId"] = client_tx_id
         if occurred_at:
             payload["occurredAt"] = occurred_at
+        if incidents:
+            payload["incidents"] = incidents
+        if lecture_hall_id:
+            payload["lectureHallId"] = lecture_hall_id
 
         try:
             res = self.session.post(f"{self.base_url}/transactions/return", json=payload, timeout=self.timeout)

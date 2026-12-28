@@ -812,6 +812,84 @@
       border-color: #ef4444;
       box-shadow: 0 0 15px rgba(239, 68, 68, 0.2);
     }
+
+    .btn-edit {
+      background: rgba(59, 130, 246, 0.16);
+      color: #60a5fa;
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .btn-edit:hover {
+      background: rgba(59, 130, 246, 0.3);
+    }
+
+    .btn-resolve {
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .btn-resolve:hover {
+      background: rgba(16, 185, 129, 0.3);
+    }
+
+    .pill-overdue {
+      background: rgba(239, 68, 68, 0.22);
+      color: #fecaca;
+      border: 1px solid rgba(239, 68, 68, 0.65);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .kpi-card {
+      background: #111a2e;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 16px;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    .kpi-value {
+      font-size: 28px;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1.1;
+    }
+
+    .kpi-sub {
+      margin-top: 8px;
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+
+    .report-two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
   </style>
 </head>
 <body>
@@ -845,6 +923,9 @@
       </button>
       <button class="tab-btn" onclick="switchTab('transactions')">
         📋 Lịch Sử Giao Dịch
+      </button>
+      <button class="tab-btn" onclick="switchTab('reports')">
+        📊 Thống Kê & Sự Cố
       </button>
     </div>
 
@@ -931,6 +1012,7 @@
               <option value="room_asc">Phòng</option>
               <option value="hall_asc">Giảng đường</option>
             </select>
+            <button class="btn btn-secondary" onclick="exportEquipmentsCsv()">📥 Xuất CSV</button>
             <button class="btn btn-secondary" onclick="loadEquipments()">🔄 Làm Mới</button>
             <button class="btn btn-primary" style="width: auto; padding: 7px 16px; font-weight: 700;" onclick="openEnrollEquipmentModal()">
               ➕ Thêm Thiết Bị Mới (Quét Thẻ RFID)
@@ -948,7 +1030,7 @@
                 <th style="width: 140px;">Giảng Đường</th>
                 <th style="width: 140px;">Phòng / Vị Trí</th>
                 <th style="width: 110px;">Trạng Thái</th>
-                <th style="width: 90px; text-align: center;">Hành Động</th>
+                <th style="width: 155px; text-align: center;">Hành Động</th>
               </tr>
             </thead>
             <tbody id="equipmentTableBody">
@@ -972,9 +1054,15 @@
             <select id="filterTransactionStatus" onchange="filterTransactions()" style="padding: 6px 10px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 12px;">
               <option value="">📌 Tất cả trạng thái</option>
               <option value="active">🔴 Đang mượn (ACTIVE)</option>
+              <option value="overdue">⏰ Quá hạn (OVERDUE)</option>
               <option value="completed">🟢 Đã hoàn tất (COMPLETED)</option>
               <option value="cancelled">⚪ Đã hủy (CANCELLED)</option>
             </select>
+            <label style="display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-muted); background: #131c2d; padding: 4px 8px; border-radius: 5px; border: 1px solid #1f2c42;" title="Cảnh báo quá hạn nếu phiếu mượn ACTIVE vượt quá số giờ này">
+              <span>Hạn trả:</span>
+              <input type="number" id="overdueHoursInput" min="1" max="168" value="4" onchange="onOverdueHoursChange()" style="width: 48px; padding: 2px 5px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 4px; font-size: 12px; text-align: center;">
+              <span>giờ</span>
+            </label>
             <select id="sortTransactions" onchange="filterTransactions()" style="padding: 6px 10px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 12px;">
               <option value="newest">↕️ Mới nhất trước</option>
               <option value="oldest">Cũ nhất trước</option>
@@ -985,6 +1073,7 @@
               <input type="checkbox" id="autoRefreshTxCheckbox" onchange="toggleAutoRefreshTx(this.checked)">
               <span id="autoRefreshLabel">⚡ Live reload (5s)</span>
             </label>
+            <button class="btn btn-secondary" style="width: auto; padding: 6px 12px;" onclick="exportTransactionsCsv()">📥 Xuất CSV</button>
             <button class="btn btn-secondary" style="width: auto; padding: 6px 12px;" onclick="loadTransactions()">🔄 Làm mới</button>
           </div>
         </div>
@@ -1005,6 +1094,102 @@
             </thead>
             <tbody id="transactionTableBody">
               <tr><td colspan="8" style="text-align: center; color: var(--text-muted);">Đang tải dữ liệu giao dịch...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: REPORTS & INCIDENT HISTORY -->
+    <div id="tab-reports" class="tab-content">
+      <div class="card">
+        <div class="card-title">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span>📊 Thống Kê Tổng Hợp & Lịch Sử Sự Cố Thiết Bị</span>
+            <span class="badge-count" id="countIncidents">0 sự cố</span>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <button class="btn btn-secondary" style="width: auto; padding: 6px 12px;" onclick="exportEquipmentsCsv()">📥 Xuất Thiết Bị (CSV)</button>
+            <button class="btn btn-secondary" style="width: auto; padding: 6px 12px;" onclick="exportTransactionsCsv()">📥 Xuất Giao Dịch (CSV)</button>
+            <button class="btn btn-secondary" style="width: auto; padding: 6px 12px;" onclick="exportIncidentsCsv()">📥 Xuất Sự Cố (CSV)</button>
+            <button class="btn btn-primary" style="width: auto; padding: 6px 14px;" onclick="loadReports()">🔄 Làm mới</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="reportKpiGrid">
+          <div class="kpi-card"><div class="kpi-label">Đang tải số liệu...</div></div>
+        </div>
+
+        <div class="report-two-col">
+          <div style="background: #111a2e; border: 1px solid var(--border-color); border-radius: 10px; padding: 14px;">
+            <div style="font-weight: 700; font-size: 14px; margin-bottom: 10px; color: #fca5a5;">⚠️ Top 5 Thiết Bị Gặp Sự Cố Nhiều Nhất</div>
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Thiết Bị</th>
+                    <th style="width: 110px;">EPC</th>
+                    <th style="width: 90px; text-align: right;">Số lần</th>
+                  </tr>
+                </thead>
+                <tbody id="topIncidentEquipTableBody">
+                  <tr><td colspan="3" style="text-align: center; color: var(--text-muted);">Chưa có dữ liệu.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div style="background: #111a2e; border: 1px solid var(--border-color); border-radius: 10px; padding: 14px;">
+            <div style="font-weight: 700; font-size: 14px; margin-bottom: 10px; color: #93c5fd;">🏆 Top 5 Giảng Viên Mượn Nhiều Nhất</div>
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Giảng Viên</th>
+                    <th style="width: 100px;">Mã GV</th>
+                    <th style="width: 90px; text-align: right;">Số lượt</th>
+                  </tr>
+                </thead>
+                <tbody id="topBorrowTeacherTableBody">
+                  <tr><td colspan="3" style="text-align: center; color: var(--text-muted);">Chưa có dữ liệu.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
+          <strong style="font-size: 15px;">🛠️ Lịch Sử Sự Cố Chi Tiết (`equipment_incidents`)</strong>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <input type="text" id="incidentSearchInput" placeholder="🔍 Tìm thiết bị, người báo, lý do..." style="padding: 6px 10px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 12px; width: 220px;" oninput="filterIncidents()">
+            <select id="filterIncidentStatus" onchange="filterIncidents()" style="padding: 6px 10px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 12px;">
+              <option value="">📌 Tất cả trạng thái</option>
+              <option value="open">🔴 Đang mở</option>
+              <option value="resolved">🟢 Đã khắc phục</option>
+            </select>
+            <select id="filterIncidentType" onchange="filterIncidents()" style="padding: 6px 10px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 12px;">
+              <option value="">🏷️ Tất cả loại</option>
+              <option value="damaged">🔴 Hỏng</option>
+              <option value="lost">🟣 Mất</option>
+              <option value="missing">🟠 Trả thiếu</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Thiết Bị</th>
+                <th style="width: 110px;">Loại Sự Cố</th>
+                <th style="width: 155px;">Người Báo</th>
+                <th style="width: 145px;">Thời Gian Báo</th>
+                <th>Lý Do / Ghi Chú</th>
+                <th style="width: 145px;">Trạng Thái</th>
+                <th style="width: 105px; text-align: center;">Hành Động</th>
+              </tr>
+            </thead>
+            <tbody id="incidentTableBody">
+              <tr><td colspan="7" style="text-align: center; color: var(--text-muted);">Đang tải lịch sử sự cố...</td></tr>
             </tbody>
           </table>
         </div>
@@ -1368,6 +1553,85 @@
     </div>
   </div>
 
+  <!-- MODAL SỬA THIẾT BỊ -->
+  <div id="modalEditEquipment" class="modal-overlay" style="display: none;">
+    <div class="modal-card" style="max-width: 540px;">
+      <div class="modal-header">
+        <h3>✏️ Sửa Thông Tin Thiết Bị</h3>
+        <button class="modal-close" onclick="closeEditEquipmentModal()">✕</button>
+      </div>
+      <div class="modal-step-body">
+        <input type="hidden" id="editEqId">
+        <div class="form-group">
+          <label>Mã Thẻ EPC / RFID</label>
+          <input type="text" id="editEqEpc" disabled style="opacity: 0.75; font-family: monospace;">
+        </div>
+        <div class="form-group">
+          <label for="editEqName">Tên Thiết Bị (*)</label>
+          <input type="text" id="editEqName" maxlength="100" required>
+        </div>
+        <div class="form-group">
+          <label for="editEqType">Loại Thiết Bị (*)</label>
+          <input type="text" id="editEqType" maxlength="50" required>
+          <div class="quick-tags">
+            <span class="tag-chip" onclick="setEditEqType('Microphone')">🎤 Microphone</span>
+            <span class="tag-chip" onclick="setEditEqType('Remote')">🕹️ Remote</span>
+            <span class="tag-chip" onclick="setEditEqType('HDMI Cable')">🔌 Cáp HDMI</span>
+            <span class="tag-chip" onclick="setEditEqType('Adapter')">🔀 Adapter</span>
+            <span class="tag-chip" onclick="setEditEqType('Pointer')">🔦 Bút Trình Chiếu</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="editEqHall">Giảng Đường (*)</label>
+          <select id="editEqHall"></select>
+        </div>
+        <div class="form-group">
+          <label>Phạm Vi Sử Dụng & Vị Trí</label>
+          <div style="display: flex; gap: 16px; margin: 6px 0 8px;">
+            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px;">
+              <input type="radio" name="editEqScopeRadio" id="editEqScopeRoomRadio" value="room" onchange="handleEditEqScopeChange()">
+              <span>📍 Theo phòng cụ thể</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px;">
+              <input type="radio" name="editEqScopeRadio" id="editEqScopeBuildingRadio" value="building" onchange="handleEditEqScopeChange()">
+              <span>🏢 Chung tòa nhà</span>
+            </label>
+          </div>
+          <div id="editEqRoomContainer">
+            <input type="text" id="editEqRoom" placeholder="VD: 101, 202..." maxlength="50">
+            <div class="quick-tags" style="margin-top: 6px;">
+              <span class="tag-chip" onclick="setEditEqRoom('101')">P101</span>
+              <span class="tag-chip" onclick="setEditEqRoom('102')">P102</span>
+              <span class="tag-chip" onclick="setEditEqRoom('201')">P201</span>
+              <span class="tag-chip" onclick="setEditEqRoom('202')">P202</span>
+              <span class="tag-chip" onclick="setEditEqRoom('301')">P301</span>
+            </div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="editEqStatus">Trạng Thái</label>
+          <select id="editEqStatus">
+            <option value="available">🟢 Sẵn sàng (available)</option>
+            <option value="damaged">🔴 Hỏng (damaged)</option>
+            <option value="maintenance">🟠 Bảo trì (maintenance)</option>
+            <option value="lost">🟣 Mất (lost)</option>
+          </select>
+          <div id="editEqStatusBorrowedHint" style="display: none; font-size: 12px; color: #fbbf24; margin-top: 4px;">
+            Thiết bị đang được mượn — hãy hoàn trả hoặc hủy phiếu mượn để đổi trạng thái.
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="editEqNotes">Ghi Chú</label>
+          <input type="text" id="editEqNotes" maxlength="200">
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeEditEquipmentModal()">Hủy Bỏ</button>
+          <button type="button" class="btn btn-primary" onclick="saveEditEquipment()">💾 Lưu Thay Đổi</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast"></div>
 
@@ -1406,6 +1670,10 @@
         document.querySelectorAll(".tab-btn")[2].classList.add("active");
         document.getElementById("tab-transactions").classList.add("active");
         loadTransactions();
+      } else if (tabName === "reports") {
+        document.querySelectorAll(".tab-btn")[3].classList.add("active");
+        document.getElementById("tab-reports").classList.add("active");
+        loadReports();
       }
     }
 
@@ -1431,6 +1699,14 @@
           enrollHallSelect.innerHTML = '<option value="">-- Chọn Giảng Đường --</option>' +
             lectureHallsCache.map(h => `<option value="${h.id}">${escapeHtml(h.name)} (${h.code}) - ${escapeHtml(h.location || '')}</option>`).join('');
           if (currentVal) enrollHallSelect.value = currentVal;
+        }
+
+        const editHallSelect = document.getElementById("editEqHall");
+        if (editHallSelect) {
+          const currentEditVal = editHallSelect.value;
+          editHallSelect.innerHTML = '<option value="">-- Chọn Giảng Đường --</option>' +
+            lectureHallsCache.map(h => `<option value="${h.id}">${escapeHtml(h.name)} (${h.code}) - ${escapeHtml(h.location || '')}</option>`).join('');
+          if (currentEditVal) editHallSelect.value = currentEditVal;
         }
       } catch (err) {
         console.error("Lỗi nạp danh sách giảng đường:", err);
@@ -1506,15 +1782,20 @@
             }
           });
 
+          const hasOverdue = activeTxs.some(tx => isTransactionOverdue(tx));
+          const overdueTag = hasOverdue
+            ? ` <span class="status-pill pill-overdue" style="margin-left: 4px; font-size: 10px; padding: 2px 6px;">⏰ Quá hạn</span>`
+            : "";
+
           if (borrowedItems.length > 0) {
             borrowStatusHtml = `
-              <span class="status-pill pill-borrowed">🔴 Đang mượn (${borrowedItems.length} món)</span>
+              <span class="status-pill pill-borrowed">🔴 Đang mượn (${borrowedItems.length} món)</span>${overdueTag}
               <div style="font-size: 11px; color: #fbbf24; margin-top: 4px; line-height: 1.4;">
                 ${escapeHtml(borrowedItems.join(", "))}
               </div>
             `;
           } else {
-            borrowStatusHtml = `<span class="status-pill pill-borrowed">🔴 Đang mượn</span>`;
+            borrowStatusHtml = `<span class="status-pill pill-borrowed">🔴 Đang mượn</span>${overdueTag}`;
           }
         } else {
           borrowStatusHtml = `<span class="status-pill pill-available">🟢 Không mượn</span>`;
@@ -2039,7 +2320,13 @@
             <td><span style="color: var(--accent-blue); font-weight: 600;">${escapeHtml(hallName)}</span></td>
             <td>${roomBadge}</td>
             <td><span class="status-pill ${pillClass}">${pillText}</span></td>
-            <td style="text-align: center;">
+            <td style="text-align: center; white-space: nowrap;">
+              <button class="btn-sm btn-edit"
+                data-id="${escapeHtml(eq.id)}"
+                onclick="openEditEquipmentModal(this.dataset.id)"
+                style="margin-right: 4px;">
+                ✏️ Sửa
+              </button>
               <button class="btn-sm btn-delete"
                 data-id="${escapeHtml(eq.id)}"
                 data-name="${escapeHtml(eq.name)}"
@@ -2471,6 +2758,104 @@
       openEnrollEquipmentModal();
     }
 
+    function openEditEquipmentModal(id) {
+      const eq = allEquipmentsCache.find(x => x.id === id);
+      if (!eq) return;
+      document.getElementById("editEqId").value = eq.id;
+      document.getElementById("editEqEpc").value = eq.epc || "";
+      document.getElementById("editEqName").value = eq.name || "";
+      document.getElementById("editEqType").value = eq.type || "";
+      document.getElementById("editEqNotes").value = eq.notes || "";
+
+      const hallSel = document.getElementById("editEqHall");
+      if (hallSel) {
+        if (!hallSel.options || hallSel.options.length <= 1) {
+          loadLectureHallsForSelect().then(() => { hallSel.value = eq.lectureHallId || ""; });
+        } else {
+          hallSel.value = eq.lectureHallId || "";
+        }
+      }
+
+      const hasRoom = !!(eq.room && String(eq.room).trim());
+      document.getElementById("editEqScopeRoomRadio").checked = hasRoom;
+      document.getElementById("editEqScopeBuildingRadio").checked = !hasRoom;
+      document.getElementById("editEqRoom").value = hasRoom ? eq.room : "";
+      handleEditEqScopeChange();
+
+      const statusSel = document.getElementById("editEqStatus");
+      const borrowedHint = document.getElementById("editEqStatusBorrowedHint");
+      if (eq.status === "borrowed") {
+        statusSel.disabled = true;
+        borrowedHint.style.display = "block";
+        statusSel.value = "available";
+      } else {
+        statusSel.disabled = false;
+        borrowedHint.style.display = "none";
+        statusSel.value = eq.status || "available";
+      }
+
+      document.getElementById("modalEditEquipment").style.display = "flex";
+    }
+
+    function closeEditEquipmentModal() {
+      document.getElementById("modalEditEquipment").style.display = "none";
+    }
+
+    function handleEditEqScopeChange() {
+      const isRoom = document.getElementById("editEqScopeRoomRadio").checked;
+      document.getElementById("editEqRoomContainer").style.display = isRoom ? "block" : "none";
+    }
+
+    function setEditEqType(val) {
+      document.getElementById("editEqType").value = val;
+    }
+
+    function setEditEqRoom(val) {
+      document.getElementById("editEqRoom").value = val;
+    }
+
+    async function saveEditEquipment() {
+      const id = document.getElementById("editEqId").value;
+      const eq = allEquipmentsCache.find(x => x.id === id);
+      const name = document.getElementById("editEqName").value.trim();
+      const type = document.getElementById("editEqType").value.trim();
+      const lectureHallId = document.getElementById("editEqHall").value;
+      const isRoom = document.getElementById("editEqScopeRoomRadio").checked;
+      const room = isRoom ? (document.getElementById("editEqRoom").value.trim() || null) : null;
+      const notes = document.getElementById("editEqNotes").value.trim() || null;
+      const statusSel = document.getElementById("editEqStatus");
+
+      if (!name || !type || !lectureHallId) {
+        showToast("⚠️ Vui lòng nhập đầy đủ Tên, Loại và Giảng đường!", false);
+        return;
+      }
+
+      const payload = { name, type, lectureHallId, room, notes };
+      if (!statusSel.disabled) {
+        payload.status = statusSel.value;
+      }
+
+      try {
+        const res = await fetch(`${getApiUrl()}/equipments/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.message || `HTTP ${res.status}`);
+        }
+        closeEditEquipmentModal();
+        showToast(`✅ Đã cập nhật thiết bị: ${name}`);
+        await loadEquipments();
+        if (eq && eq.status !== payload.status && document.getElementById("tab-reports")?.classList.contains("active")) {
+          loadReports();
+        }
+      } catch (err) {
+        showToast(`❌ ${err.message}`, false);
+      }
+    }
+
     function handleDeleteEquipment(id, name, epc) {
       openConfirmDeleteModal(
         "Xác Nhận Xóa Thiết Bị",
@@ -2491,10 +2876,33 @@
     }
 
     // ==========================================
-    // 4. QUẢN LÝ LỊCH SỬ GIAO DỊCH
+    // 4. QUẢN LÝ LỊCH SỬ GIAO DỊCH & CẢNH BÁO QUÁ HẠN
     // ==========================================
     let allTransactionsCache = [];
     let autoRefreshTxTimer = null;
+
+    function getOverdueHoursLimit() {
+      const input = document.getElementById("overdueHoursInput");
+      const raw = input ? parseFloat(input.value) : parseFloat(localStorage.getItem("kiosk_overdue_hours") || "4");
+      return Number.isFinite(raw) && raw > 0 ? raw : 4;
+    }
+
+    function onOverdueHoursChange() {
+      const limit = getOverdueHoursLimit();
+      localStorage.setItem("kiosk_overdue_hours", String(limit));
+      filterTransactions();
+      renderTeachers(allTeachersCache);
+    }
+
+    function getTransactionAgeHours(tx) {
+      if (!tx || !tx.createdAt) return 0;
+      const diffMs = Date.now() - new Date(tx.createdAt).getTime();
+      return diffMs > 0 ? diffMs / (1000 * 60 * 60) : 0;
+    }
+
+    function isTransactionOverdue(tx) {
+      return !!tx && tx.status === "active" && getTransactionAgeHours(tx) > getOverdueHoursLimit();
+    }
 
     async function loadTransactions() {
       const tbody = document.getElementById("transactionTableBody");
@@ -2528,8 +2936,14 @@
         let actionBtn = "";
 
         if (tx.status === "active") {
-          statusClass = "pill-borrowed";
-          statusText = "🔴 Đang mượn";
+          if (isTransactionOverdue(tx)) {
+            const extraHours = Math.floor(getTransactionAgeHours(tx) - getOverdueHoursLimit());
+            statusClass = "pill-overdue";
+            statusText = extraHours >= 1 ? `⏰ Quá hạn (+${extraHours}h)` : "⏰ Quá hạn";
+          } else {
+            statusClass = "pill-borrowed";
+            statusText = "🔴 Đang mượn";
+          }
           actionBtn = `<button class="btn-sm btn-delete" onclick="handleCancelTransaction('${tx.id}', '${escapeHtml(teacherName)}')">❌ Hủy Phiếu</button>`;
         } else if (tx.status === "completed") {
           statusClass = "pill-available";
@@ -2553,6 +2967,10 @@
             itColor = "#93c5fd";
           } else if (label === "RETURNED") {
             itColor = "#34d399";
+          } else if (label === "DAMAGED") {
+            itColor = "#f87171";
+          } else if (label === "LOST") {
+            itColor = "#c084fc";
           } else if (label === "MISSING") {
             itColor = "#fca5a5";
           } else if (label === "WRONG") {
@@ -2585,7 +3003,9 @@
       const sortBy = (document.getElementById("sortTransactions")?.value || "newest");
 
       let filtered = [...allTransactionsCache];
-      if (statusFilter) {
+      if (statusFilter === "overdue") {
+        filtered = filtered.filter(tx => isTransactionOverdue(tx));
+      } else if (statusFilter) {
         filtered = filtered.filter(tx => (tx.status || "").toLowerCase() === statusFilter);
       }
       if (query) {
@@ -2649,6 +3069,247 @@
       }
     }
 
+    // ==========================================
+    // 5. THỐNG KÊ, LỊCH SỬ SỰ CỐ & XUẤT CSV (EXCEL)
+    // ==========================================
+    let allIncidentsCache = [];
+
+    function csvCell(val) {
+      const s = val === null || val === undefined ? "" : String(val);
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+
+    function exportCsv(filename, headers, rows) {
+      const lines = [
+        headers.map(csvCell).join(","),
+        ...rows.map(r => r.map(csvCell).join(",")),
+      ];
+      const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`📥 Đã xuất file ${filename}`);
+    }
+
+    async function exportEquipmentsCsv() {
+      if (!allEquipmentsCache.length) await loadEquipments();
+      const headers = ["EPC", "Tên thiết bị", "Loại", "Giảng đường", "Phòng", "Trạng thái", "Người báo sự cố", "Thời gian báo", "Lý do", "Ghi chú"];
+      const rows = allEquipmentsCache.map(eq => [
+        eq.epc,
+        eq.name,
+        eq.type,
+        eq.lectureHall ? `${eq.lectureHall.name} (${eq.lectureHall.code})` : "",
+        eq.room || "Chung tòa nhà",
+        eq.status,
+        eq.reportedBy || "",
+        eq.reportedAt ? new Date(eq.reportedAt).toLocaleString("vi-VN") : "",
+        eq.reportReason || "",
+        eq.notes || "",
+      ]);
+      exportCsv("thiet_bi_kiosk.csv", headers, rows);
+    }
+
+    async function exportTransactionsCsv() {
+      if (!allTransactionsCache.length) await loadTransactions();
+      const headers = ["Mã GD", "Giảng viên", "Mã GV", "Giảng đường", "Trạng thái", "Quá hạn", "Thời gian mượn", "Thời gian hoàn tất", "Thiết bị"];
+      const rows = allTransactionsCache.map(tx => [
+        tx.id,
+        tx.teacher?.name || "",
+        tx.teacher?.employeeCode || "",
+        tx.lectureHall ? `${tx.lectureHall.name} (${tx.lectureHall.code})` : "",
+        tx.status,
+        isTransactionOverdue(tx) ? "Có" : "Không",
+        tx.createdAt ? new Date(tx.createdAt).toLocaleString("vi-VN") : "",
+        tx.completedAt ? new Date(tx.completedAt).toLocaleString("vi-VN") : "",
+        (tx.items || []).map(it => `${it.equipment?.name || it.equipmentId} [${it.itemStatus}]`).join("; "),
+      ]);
+      exportCsv("giao_dich_kiosk.csv", headers, rows);
+    }
+
+    async function exportIncidentsCsv() {
+      if (!allIncidentsCache.length) await loadIncidents();
+      const headers = ["Thiết bị", "EPC", "Giảng đường", "Loại sự cố", "Trạng thái", "Người báo", "Thời gian báo", "Lý do", "Thời gian khắc phục"];
+      const rows = allIncidentsCache.map(inc => [
+        inc.equipment?.name || "",
+        inc.equipment?.epc || "",
+        inc.equipment?.lectureHall ? `${inc.equipment.lectureHall.name} (${inc.equipment.lectureHall.code})` : "",
+        inc.incidentType,
+        inc.status,
+        inc.reportedBy || "",
+        inc.reportedAt ? new Date(inc.reportedAt).toLocaleString("vi-VN") : "",
+        inc.reason || "",
+        inc.resolvedAt ? new Date(inc.resolvedAt).toLocaleString("vi-VN") : "",
+      ]);
+      exportCsv("lich_su_su_co.csv", headers, rows);
+    }
+
+    async function loadIncidents() {
+      const tbody = document.getElementById("incidentTableBody");
+      try {
+        const res = await fetch(`${getApiUrl()}/equipments/incidents`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        allIncidentsCache = await res.json();
+        filterIncidents();
+      } catch (err) {
+        if (tbody) {
+          tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--accent-red);">Không thể tải lịch sử sự cố (${escapeHtml(err.message)}).</td></tr>`;
+        }
+      }
+    }
+
+    async function loadReports() {
+      await Promise.all([loadEquipments(), loadTransactions(), loadIncidents()]);
+      renderReportsKpis();
+      renderTopTables();
+    }
+
+    function renderReportsKpis() {
+      const eqs = allEquipmentsCache || [];
+      const txs = allTransactionsCache || [];
+      const incs = allIncidentsCache || [];
+
+      const countEq = st => eqs.filter(e => e.status === st).length;
+      const activeTx = txs.filter(t => t.status === "active").length;
+      const overdueTx = txs.filter(t => isTransactionOverdue(t)).length;
+      const completedTx = txs.filter(t => t.status === "completed").length;
+      const openInc = incs.filter(i => i.status === "open").length;
+      const resolvedInc = incs.filter(i => i.status === "resolved").length;
+
+      document.getElementById("reportKpiGrid").innerHTML = `
+        <div class="kpi-card">
+          <div class="kpi-label">🏷️ TỔNG THIẾT BỊ</div>
+          <div class="kpi-value">${eqs.length}</div>
+          <div class="kpi-sub">
+            🟢 Sẵn sàng: ${countEq("available")} &nbsp;•&nbsp; 🟡 Đang mượn: ${countEq("borrowed")}<br>
+            🔴 Hỏng: ${countEq("damaged")} &nbsp;•&nbsp; 🟣 Mất: ${countEq("lost")} &nbsp;•&nbsp; 🟠 Bảo trì: ${countEq("maintenance")}
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">📋 TỔNG GIAO DỊCH</div>
+          <div class="kpi-value">${txs.length}</div>
+          <div class="kpi-sub">
+            🔴 Đang mượn: ${activeTx} &nbsp;•&nbsp; <span style="color:#fca5a5;font-weight:700;">⏰ Quá hạn: ${overdueTx}</span><br>
+            🟢 Hoàn tất: ${completedTx}
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">⚠️ LỊCH SỬ SỰ CỐ</div>
+          <div class="kpi-value">${incs.length}</div>
+          <div class="kpi-sub">
+            🔴 Đang mở: <strong>${openInc}</strong><br>
+            🟢 Đã khắc phục: <strong>${resolvedInc}</strong>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTopTables() {
+      const incCounts = {};
+      for (const inc of allIncidentsCache || []) {
+        const key = inc.equipmentId || inc.equipment?.id;
+        if (!key) continue;
+        if (!incCounts[key]) {
+          incCounts[key] = { name: inc.equipment?.name || key.slice(0, 8), epc: inc.equipment?.epc || "-", count: 0 };
+        }
+        incCounts[key].count++;
+      }
+      const topEq = Object.values(incCounts).sort((a, b) => b.count - a.count).slice(0, 5);
+      document.getElementById("topIncidentEquipTableBody").innerHTML = topEq.length
+        ? topEq.map(x => `<tr><td><strong>${escapeHtml(x.name)}</strong></td><td><span class="code-tag">${escapeHtml(x.epc)}</span></td><td style="text-align:right;color:#fca5a5;font-weight:700;">${x.count}</td></tr>`).join("")
+        : `<tr><td colspan="3" style="text-align:center;color:var(--text-muted);">Chưa ghi nhận sự cố nào.</td></tr>`;
+
+      const borrowCounts = {};
+      for (const tx of allTransactionsCache || []) {
+        if (tx.status === "cancelled") continue;
+        const key = tx.teacherId || tx.teacher?.id;
+        if (!key) continue;
+        if (!borrowCounts[key]) {
+          borrowCounts[key] = { name: tx.teacher?.name || key.slice(0, 8), code: tx.teacher?.employeeCode || "-", count: 0 };
+        }
+        borrowCounts[key].count++;
+      }
+      const topGv = Object.values(borrowCounts).sort((a, b) => b.count - a.count).slice(0, 5);
+      document.getElementById("topBorrowTeacherTableBody").innerHTML = topGv.length
+        ? topGv.map(x => `<tr><td><strong>${escapeHtml(x.name)}</strong></td><td><span class="code-tag">${escapeHtml(x.code)}</span></td><td style="text-align:right;color:#93c5fd;font-weight:700;">${x.count}</td></tr>`).join("")
+        : `<tr><td colspan="3" style="text-align:center;color:var(--text-muted);">Chưa có lượt mượn nào.</td></tr>`;
+    }
+
+    function filterIncidents() {
+      const q = (document.getElementById("incidentSearchInput")?.value || "").trim().toLowerCase();
+      const st = (document.getElementById("filterIncidentStatus")?.value || "").toLowerCase();
+      const tp = (document.getElementById("filterIncidentType")?.value || "").toLowerCase();
+      let list = [...(allIncidentsCache || [])];
+      if (st) list = list.filter(i => (i.status || "").toLowerCase() === st);
+      if (tp) list = list.filter(i => (i.incidentType || "").toLowerCase() === tp);
+      if (q) {
+        list = list.filter(i => {
+          const text = `${i.equipment?.name || ""} ${i.equipment?.epc || ""} ${i.reportedBy || ""} ${i.reason || ""}`.toLowerCase();
+          return text.includes(q);
+        });
+      }
+      renderIncidents(list);
+    }
+
+    function renderIncidents(list) {
+      const tbody = document.getElementById("incidentTableBody");
+      const badge = document.getElementById("countIncidents");
+      if (badge) badge.textContent = `${list.length} sự cố`;
+      if (!tbody) return;
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);">Không có bản ghi sự cố nào.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.map(inc => {
+        const eqName = inc.equipment?.name || inc.equipmentId?.slice(0, 8) || "Thiết bị";
+        const eqEpc = inc.equipment?.epc || "";
+        const hallCode = inc.equipment?.lectureHall?.code ? ` (${inc.equipment.lectureHall.code})` : "";
+        const typeLabel = inc.incidentType === "damaged" ? "🔴 Hỏng" : inc.incidentType === "lost" ? "🟣 Mất" : "🟠 Trả thiếu";
+        const reportTime = inc.reportedAt ? new Date(inc.reportedAt).toLocaleString("vi-VN") : "-";
+        const isOpen = inc.status === "open";
+        const statusHtml = isOpen
+          ? `<span class="status-pill pill-inactive">🔴 Đang mở</span>`
+          : `<span class="status-pill pill-available">🟢 Đã khắc phục</span>${inc.resolvedAt ? `<div style="font-size:10px;color:var(--text-muted);margin-top:3px;">${escapeHtml(new Date(inc.resolvedAt).toLocaleString("vi-VN"))}</div>` : ""}`;
+        const actionHtml = isOpen
+          ? `<button class="btn-sm btn-resolve" data-id="${escapeHtml(inc.equipmentId)}" data-name="${escapeHtml(eqName)}" onclick="resolveIncidentFromWeb(this.dataset.id, this.dataset.name)">✅ Đã sửa</button>`
+          : `<span style="color:var(--text-muted);font-size:11px;">-</span>`;
+        return `
+          <tr>
+            <td><strong>${escapeHtml(eqName)}${escapeHtml(hallCode)}</strong><div style="font-size:11px;color:var(--text-muted);font-family:monospace;">${escapeHtml(eqEpc)}</div></td>
+            <td>${typeLabel}</td>
+            <td>${escapeHtml(inc.reportedBy || "-")}</td>
+            <td style="font-size:12px;color:var(--text-muted);">${escapeHtml(reportTime)}</td>
+            <td style="font-size:12px;">${escapeHtml(inc.reason || "-")}</td>
+            <td>${statusHtml}</td>
+            <td style="text-align:center;">${actionHtml}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function resolveIncidentFromWeb(equipmentId, eqName) {
+      if (!confirm(`Đánh dấu thiết bị "${eqName}" đã sửa / sẵn sàng sử dụng lại?`)) return;
+      try {
+        const res = await fetch(`${getApiUrl()}/equipments/${equipmentId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "available", reportedBy: null, reportedAt: null, reportReason: null }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.message || `HTTP ${res.status}`);
+        }
+        showToast(`✅ Đã khắc phục sự cố cho "${eqName}"`);
+        await loadReports();
+      } catch (err) {
+        showToast(`❌ ${err.message}`, false);
+      }
+    }
+
     function escapeHtml(str) {
       if (!str) return "";
       return String(str)
@@ -2661,6 +3322,9 @@
 
     // Khởi tạo khi mở trang
     window.onload = async () => {
+      const savedHours = localStorage.getItem("kiosk_overdue_hours");
+      const input = document.getElementById("overdueHoursInput");
+      if (savedHours && input) input.value = savedHours;
       await checkHealth();
       await loadLectureHallsForSelect();
       loadTeachers();

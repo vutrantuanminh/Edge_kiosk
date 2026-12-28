@@ -23,7 +23,7 @@ export class UpdateEquipmentDto {
   @IsOptional()
   @IsString()
   @MaxLength(50)
-  room?: string;
+  room?: string | null;
 
   @IsOptional()
   @IsUUID()

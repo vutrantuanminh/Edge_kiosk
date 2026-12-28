@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import * as fs from 'fs';
@@ -6,6 +6,7 @@ import * as path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { Equipment, EquipmentStatus } from './equipment.entity.js';
+import { EquipmentIncident, IncidentStatus, IncidentType } from './equipment-incident.entity.js';
 import { LectureHall } from '../lecture-halls/lecture-hall.entity.js';
 import { TransactionItem } from '../transactions/transaction-item.entity.js';
 import { CreateEquipmentDto } from './dto/create-equipment.dto.js';
@@ -20,6 +21,9 @@ export class EquipmentsService {
     @InjectRepository(Equipment)
     private readonly equipmentRepo: Repository<Equipment>,
     private readonly dataSource: DataSource,
+    @Optional()
+    @InjectRepository(EquipmentIncident)
+    private readonly incidentRepo?: Repository<EquipmentIncident>,
   ) {}
 
   async findAll(query?: QueryEquipmentDto): Promise<Equipment[]> {
@@ -90,8 +94,29 @@ export class EquipmentsService {
     return this.equipmentRepo.save(equipment);
   }
 
+  async findAllIncidents(status?: IncidentStatus): Promise<EquipmentIncident[]> {
+    if (!this.incidentRepo) return [];
+    return this.incidentRepo.find({
+      where: status ? { status } : {},
+      relations: { equipment: { lectureHall: true } },
+      order: { reportedAt: 'DESC', createdAt: 'DESC' },
+    });
+  }
+
+  async findIncidentsByEquipment(equipmentId: string): Promise<EquipmentIncident[]> {
+    await this.findById(equipmentId);
+    if (!this.incidentRepo) return [];
+    return this.incidentRepo.find({
+      where: { equipmentId },
+      relations: { equipment: { lectureHall: true } },
+      order: { reportedAt: 'DESC', createdAt: 'DESC' },
+    });
+  }
+
   async update(id: string, dto: UpdateEquipmentDto): Promise<Equipment> {
     const equipment = await this.findById(id);
+    const prevStatus = equipment.status;
+    const prevReportedAtMs = equipment.reportedAt ? new Date(equipment.reportedAt).getTime() : null;
 
     if (dto.epc && dto.epc !== equipment.epc) {
       const exists = await this.equipmentRepo.findOneBy({ epc: dto.epc });
@@ -109,13 +134,85 @@ export class EquipmentsService {
     if (dto.lectureHallId !== undefined) equipment.lectureHallId = dto.lectureHallId;
     if (dto.createdByManagerId !== undefined) equipment.createdByManagerId = dto.createdByManagerId;
 
-    return this.equipmentRepo.save(equipment);
+    if (dto.reportedBy !== undefined) {
+      equipment.reportedBy = dto.reportedBy;
+    } else if (dto.status === EquipmentStatus.AVAILABLE) {
+      equipment.reportedBy = null;
+    }
+
+    if (dto.reportedAt !== undefined) {
+      equipment.reportedAt = dto.reportedAt ? new Date(dto.reportedAt) : null;
+    } else if (dto.status === EquipmentStatus.AVAILABLE) {
+      equipment.reportedAt = null;
+    }
+
+    if (dto.reportReason !== undefined) {
+      equipment.reportReason = dto.reportReason;
+    } else if (dto.status === EquipmentStatus.AVAILABLE) {
+      equipment.reportReason = null;
+    }
+
+    const saved = await this.equipmentRepo.save(equipment);
+
+    if (this.incidentRepo) {
+      if (saved.status === EquipmentStatus.AVAILABLE && prevStatus !== EquipmentStatus.AVAILABLE) {
+        await this.incidentRepo.update(
+          { equipmentId: saved.id, status: IncidentStatus.OPEN },
+          {
+            status: IncidentStatus.RESOLVED,
+            resolvedAt: new Date(),
+            resolvedNote: 'Đã khắc phục / chuyển về Sẵn sàng',
+          },
+        );
+      } else if (
+        (saved.status === EquipmentStatus.DAMAGED || saved.status === EquipmentStatus.LOST) &&
+        (prevStatus !== saved.status ||
+          (saved.reportedAt ? new Date(saved.reportedAt).getTime() : null) !== prevReportedAtMs)
+      ) {
+        const inc = this.incidentRepo.create({
+          equipmentId: saved.id,
+          transactionId: null,
+          incidentType:
+            saved.status === EquipmentStatus.LOST ? IncidentType.LOST : IncidentType.DAMAGED,
+          status: IncidentStatus.OPEN,
+          reportedBy: saved.reportedBy || 'Quản lý',
+          reportedAt: saved.reportedAt ? new Date(saved.reportedAt) : new Date(),
+          reason:
+            saved.reportReason ||
+            (saved.status === EquipmentStatus.LOST ? 'Báo mất thiết bị' : 'Báo hỏng thiết bị'),
+        });
+        await this.incidentRepo.save(inc);
+      }
+    }
+
+    return saved;
   }
 
   async remove(id: string): Promise<void> {
-    await this.findById(id);
+    const equipment = await this.findById(id);
+    if (equipment.status === EquipmentStatus.BORROWED) {
+      throw new BadRequestException(
+        `Không thể xóa thiết bị "${equipment.name}" vì đang được mượn. Hãy hoàn trả hoặc hủy phiếu mượn trước.`,
+      );
+    }
 
     await this.dataSource.transaction(async (manager) => {
+      const lockedEq = await manager
+        .getRepository(Equipment)
+        .createQueryBuilder('e')
+        .setLock('pessimistic_write')
+        .where('e.id = :id', { id })
+        .getOne();
+
+      if (!lockedEq) {
+        throw new NotFoundException(`Equipment ${id} not found`);
+      }
+      if (lockedEq.status === EquipmentStatus.BORROWED) {
+        throw new BadRequestException(
+          `Không thể xóa thiết bị "${lockedEq.name}" vì đang được mượn. Hãy hoàn trả hoặc hủy phiếu mượn trước.`,
+        );
+      }
+
       await manager.getRepository(TransactionItem).delete({ equipmentId: id });
       await manager.getRepository(Equipment).delete(id);
     });

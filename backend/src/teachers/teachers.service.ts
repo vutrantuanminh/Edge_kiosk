@@ -210,6 +210,15 @@ export class TeachersService {
   async remove(id: string): Promise<DeleteTeacherResult> {
     const teacher = await this.findById(id);
 
+    const activeCount = await this.transactionRepo.count({
+      where: { teacherId: id, status: TransactionStatus.ACTIVE },
+    });
+    if (activeCount > 0) {
+      throw new BadRequestException(
+        `Không thể xóa giảng viên "${teacher.name}" (${teacher.employeeCode}) vì đang có lượt mượn thiết bị chưa hoàn trả. Hãy hoàn trả hoặc hủy phiếu mượn trước.`,
+      );
+    }
+
     // Xóa các giao dịch liên quan nếu có để đảm bảo toàn vẹn dữ liệu
     const transactions = await this.transactionRepo.find({ where: { teacherId: id } });
     if (transactions.length > 0) {

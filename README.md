@@ -29,8 +29,7 @@ Edge_kiosk/
 │   ├── ai/                           # Module Edge AI nhận diện khuôn mặt
 │   │   ├── face_engine.py            # Engine ResNet 128D & tìm kiếm ma trận NumPy
 │   │   ├── enroll_from_image.py      # Trích xuất vector từ ảnh (gọi từ Backend Web Admin)
-│   │   ├── remove_teacher_embedding.py # Gỡ bỏ vector giáo viên khỏi teachers_db.npz
-│   │   └── enroll_teacher.py         # Script đăng ký khuôn mặt qua camera (CLI cũ)
+│   │   └── remove_teacher_embedding.py # Gỡ bỏ vector giáo viên khỏi teachers_db.npz
 │   ├── iot/                          # Module IoT đọc thẻ RFID PN532 qua I2C
 │   │   ├── Makefile                  # Build driver C cho Jetson Nano / Linux
 │   │   ├── include/pn532_i2c.h       # Header giao tiếp PN532 I2C

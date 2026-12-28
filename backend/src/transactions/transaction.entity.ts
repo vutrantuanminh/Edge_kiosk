@@ -15,7 +15,6 @@ import { LectureHall } from '../lecture-halls/lecture-hall.entity.js';
 
 export enum TransactionType {
   BORROW = 'borrow',
-  RETURN = 'return',
 }
 
 export enum TransactionStatus {

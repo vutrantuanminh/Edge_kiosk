@@ -856,19 +856,45 @@ class OfflineStore:
         client_tx_id: Optional[str] = None,
         occurred_at: Optional[str] = None,
         allow_empty: bool = False,
+        incidents: Optional[List[Dict[str, Any]]] = None,
+        lecture_hall_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Ghi nhận lượt TRẢ khi mất kết nối trong cùng 1 SQLite transaction:
-        1. Đối soát với active_borrows_cache (nếu có) -> xác định RETURNED / MISSING / WRONG.
-        2. Giải phóng trạng thái thiết bị đã trả về 'available' trong equipments_cache.
+        1. Đối soát với active_borrows_cache (nếu có) -> xác định RETURNED / DAMAGED / LOST / MISSING / WRONG.
+        2. Cập nhật trạng thái thiết bị trong equipments_cache tương ứng (returned->available, damaged/lost, missing->lost).
         3. Xóa active_borrows_cache của giáo viên.
-        4. Đẩy lệnh POST /transactions/return vào sync_queue (FIFO).
+        4. Đẩy 1 lệnh POST /transactions/return duy nhất vào sync_queue (FIFO), kèm incidents nếu có.
         """
         teacher_id = str(teacher.get("id", "")).strip()
         if not teacher_id:
             raise OfflineBusinessError("Thiếu UUID giáo viên.")
         norm_epcs = [str(e).strip().upper() for e in scanned_epc_list if str(e).strip()]
-        if not norm_epcs and not allow_empty:
+
+        t_name = str(teacher.get("name") or "").strip()
+        t_code = str(teacher.get("employeeCode") or "").strip()
+        default_reporter = f"{t_name} ({t_code})".strip() if t_code else (t_name or "Giảng viên")
+
+        normalized_incidents: List[Dict[str, Any]] = []
+        incident_map: Dict[str, Dict[str, Any]] = {}
+        for inc in incidents or []:
+            inc_epc = str(inc.get("epc") or "").strip().upper()
+            if not inc_epc:
+                continue
+            inc_status = "lost" if str(inc.get("status") or "").lower() == "lost" else "damaged"
+            inc_entry = {
+                "epc": inc_epc,
+                "status": inc_status,
+                "reportedBy": str(inc.get("reportedBy") or default_reporter).strip(),
+                "reason": str(
+                    inc.get("reason")
+                    or ("Báo mất khi trả" if inc_status == "lost" else "Báo hỏng khi trả")
+                ).strip(),
+            }
+            incident_map[inc_epc] = inc_entry
+            normalized_incidents.append(inc_entry)
+
+        if not norm_epcs and not normalized_incidents and not allow_empty:
             raise OfflineBusinessError("Danh sách thiết bị trả rỗng.")
 
         cid = client_tx_id or str(uuid.uuid4())
@@ -895,6 +921,10 @@ class OfflineStore:
                     active_tx = json.loads(active_row["data_json"])
                     tx_id = active_tx.get("id") or cid
                     hall_id = active_tx.get("lectureHallId")
+                    if lecture_hall_id and hall_id and str(hall_id) != str(lecture_hall_id):
+                        raise OfflineBusinessError(
+                            "Phiếu mượn này thuộc giảng đường khác, bắt buộc phải hoàn trả tại đúng tòa nhà đã mượn."
+                        )
                     for item in active_tx.get("items") or []:
                         eq = item.get("equipment") or {}
                         epc = (eq.get("epc") or "").strip().upper()
@@ -902,12 +932,35 @@ class OfflineStore:
                         if epc in scanned_set:
                             item["itemStatus"] = "returned"
                             eq["status"] = "available"
+                            eq["reportedBy"] = None
+                            eq["reportedAt"] = None
+                            eq["reportReason"] = None
                             conn.execute(
                                 "UPDATE equipments_cache SET status = 'available', data_json = ?, updated_at = ? WHERE epc = ?;",
                                 (json.dumps(eq, ensure_ascii=False), now, epc),
                             )
+                        elif epc in incident_map:
+                            inc = incident_map[epc]
+                            inc_status = inc["status"]
+                            item["itemStatus"] = inc_status
+                            eq["status"] = inc_status
+                            eq["reportedBy"] = inc["reportedBy"]
+                            eq["reportedAt"] = occ
+                            eq["reportReason"] = inc["reason"]
+                            conn.execute(
+                                "UPDATE equipments_cache SET status = ?, data_json = ?, updated_at = ? WHERE epc = ?;",
+                                (inc_status, json.dumps(eq, ensure_ascii=False), now, epc),
+                            )
                         else:
                             item["itemStatus"] = "missing"
+                            eq["status"] = "lost"
+                            eq["reportedBy"] = default_reporter
+                            eq["reportedAt"] = occ
+                            eq["reportReason"] = "Trả thiếu thiết bị khi hoàn trả"
+                            conn.execute(
+                                "UPDATE equipments_cache SET status = 'lost', data_json = ?, updated_at = ? WHERE epc = ?;",
+                                (json.dumps(eq, ensure_ascii=False), now, epc),
+                            )
                         result_items.append(item)
 
                     for epc in norm_epcs:
@@ -923,13 +976,16 @@ class OfflineStore:
                             })
                 else:
                     # Trường hợp Kiosk chưa kịp cache active borrow (vd mượn ở Kiosk khác trước khi mất mạng):
-                    # Vẫn cho ghi nhận trả và giải phóng trạng thái cục bộ để đồng bộ đối soát sau.
+                    # Vẫn cho ghi nhận trả và cập nhật trạng thái cục bộ để đồng bộ đối soát sau.
                     for epc in norm_epcs:
                         row = conn.execute("SELECT data_json FROM equipments_cache WHERE epc = ?;", (epc,)).fetchone()
                         if row:
                             eq = json.loads(row["data_json"])
                             hall_id = hall_id or eq.get("lectureHallId")
                             eq["status"] = "available"
+                            eq["reportedBy"] = None
+                            eq["reportedAt"] = None
+                            eq["reportReason"] = None
                             conn.execute(
                                 "UPDATE equipments_cache SET status = 'available', data_json = ?, updated_at = ? WHERE epc = ?;",
                                 (json.dumps(eq, ensure_ascii=False), now, epc),
@@ -944,7 +1000,22 @@ class OfflineStore:
                             "equipment": eq,
                         })
 
-                tx_result = {
+                    for inc_epc, inc in incident_map.items():
+                        inc_status = inc["status"]
+                        row = conn.execute("SELECT data_json FROM equipments_cache WHERE epc = ?;", (inc_epc,)).fetchone()
+                        if row:
+                            eq = json.loads(row["data_json"])
+                            hall_id = hall_id or eq.get("lectureHallId")
+                            eq["status"] = inc_status
+                            eq["reportedBy"] = inc["reportedBy"]
+                            eq["reportedAt"] = occ
+                            eq["reportReason"] = inc["reason"]
+                            conn.execute(
+                                "UPDATE equipments_cache SET status = ?, data_json = ?, updated_at = ? WHERE epc = ?;",
+                                (inc_status, json.dumps(eq, ensure_ascii=False), now, inc_epc),
+                            )
+
+                tx_result: Dict[str, Any] = {
                     "id": tx_id,
                     "returnClientTxId": cid,
                     "teacherId": teacher_id,
@@ -957,6 +1028,8 @@ class OfflineStore:
                     "offline": True,
                     "items": result_items,
                 }
+                if not active_row and normalized_incidents:
+                    tx_result["reportedIncidentsCount"] = len(normalized_incidents)
 
                 # Xóa khỏi active_borrows_cache & cập nhật lịch sử offline
                 conn.execute("DELETE FROM active_borrows_cache WHERE teacher_id = ?;", (teacher_id,))
@@ -969,13 +1042,17 @@ class OfflineStore:
                     (tx_id, hall_id, teacher_id, occ, json.dumps(tx_result, ensure_ascii=False)),
                 )
 
-                # Đẩy vào sync_queue
-                payload = {
+                # Đẩy 1 lệnh duy nhất vào sync_queue
+                payload: Dict[str, Any] = {
                     "teacherId": teacher_id,
                     "scannedEpcList": norm_epcs,
                     "clientTxId": cid,
                     "occurredAt": occ,
                 }
+                if normalized_incidents:
+                    payload["incidents"] = normalized_incidents
+                if lecture_hall_id:
+                    payload["lectureHallId"] = lecture_hall_id
                 conn.execute(
                     """
                     INSERT OR IGNORE INTO sync_queue
@@ -1125,6 +1202,14 @@ class OfflineStore:
             conn = self._connect()
             try:
                 conn.execute("BEGIN IMMEDIATE;")
+                row = conn.execute(
+                    "SELECT name, status FROM equipments_cache WHERE id = ?;",
+                    (equipment_id,),
+                ).fetchone()
+                if row and row["status"] == "borrowed":
+                    raise OfflineBusinessError(
+                        f"Không thể xóa thiết bị '{row['name']}' vì đang được mượn."
+                    )
                 conn.execute("DELETE FROM equipments_cache WHERE id = ?;", (equipment_id,))
                 conn.execute(
                     """

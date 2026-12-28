@@ -7,6 +7,7 @@ import { LectureHall } from './lecture-halls/lecture-hall.entity.js';
 import { Manager } from './managers/manager.entity.js';
 import { Teacher } from './teachers/teacher.entity.js';
 import { Equipment } from './equipments/equipment.entity.js';
+import { EquipmentIncident } from './equipments/equipment-incident.entity.js';
 import { Transaction } from './transactions/transaction.entity.js';
 import { TransactionItem } from './transactions/transaction-item.entity.js';
 import { SuperManager } from './super-managers/super-manager.entity.js';
@@ -54,6 +55,7 @@ import { AppService } from './app.service.js';
             Manager,
             Teacher,
             Equipment,
+            EquipmentIncident,
             Transaction,
             TransactionItem,
           ],

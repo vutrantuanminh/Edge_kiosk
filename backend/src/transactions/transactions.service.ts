@@ -4,7 +4,13 @@ import { DataSource, Repository } from 'typeorm';
 import { Transaction, TransactionStatus, TransactionType } from './transaction.entity.js';
 import { TransactionItem, ItemStatus } from './transaction-item.entity.js';
 import { Equipment, EquipmentStatus } from '../equipments/equipment.entity.js';
+import {
+  EquipmentIncident,
+  IncidentStatus,
+  IncidentType,
+} from '../equipments/equipment-incident.entity.js';
 import { Teacher, TeacherStatus } from '../teachers/teacher.entity.js';
+import type { ReturnIncidentDto } from './dto/return.dto.js';
 
 @Injectable()
 export class TransactionsService {
@@ -187,14 +193,17 @@ export class TransactionsService {
 
   /**
    * Xử lý trả thiết bị.
-   * scannedEpcList: danh sách EPC giáo viên đã quét khi trả.
-   * So sánh với danh sách borrowed items → xác định returned / missing / wrong.
+   * scannedEpcList: danh sách EPC giáo viên đã quét / tích chọn khi trả.
+   * incidents: danh sách thiết bị báo hỏng / báo mất ngay trong cùng DB transaction.
+   * So sánh với danh sách borrowed items → xác định returned / damaged / lost / missing / wrong.
    */
   async processReturn(
     teacherId: string,
     scannedEpcList: string[],
     clientTxId?: string,
     occurredAt?: string,
+    incidents?: ReturnIncidentDto[],
+    lectureHallId?: string,
   ): Promise<Transaction> {
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     if (!uuidRegex.test(teacherId)) {
@@ -213,44 +222,129 @@ export class TransactionsService {
     }
 
     const eventDate = this.parseOccurredAt(occurredAt);
+    const eventTime = eventDate ?? new Date();
+
+    const normalizedScannedEpcs = (scannedEpcList || [])
+      .map((epc) => epc.trim().toUpperCase())
+      .filter(Boolean);
+    const scannedSet = new Set(normalizedScannedEpcs);
+
+    const incidentMap = new Map<string, ReturnIncidentDto>();
+    for (const inc of incidents || []) {
+      const normEpc = inc?.epc?.trim().toUpperCase();
+      if (normEpc) {
+        incidentMap.set(normEpc, { ...inc, epc: normEpc });
+      }
+    }
 
     return this.dataSource.transaction(async (manager) => {
       const tx = await manager.getRepository(Transaction).findOne({
         where: { teacherId, status: TransactionStatus.ACTIVE },
-        relations: { items: { equipment: true }, lectureHall: true },
+        relations: { teacher: true, items: { equipment: true }, lectureHall: true },
       });
       if (!tx) throw new NotFoundException('No active borrow transaction found for this teacher');
 
-      // Tập EPC đang mượn
+      // Bắt buộc trả tại đúng tòa nhà đã mượn
+      if (lectureHallId && tx.lectureHallId && tx.lectureHallId !== lectureHallId) {
+        const hallLabel = tx.lectureHall
+          ? `${tx.lectureHall.name} (${tx.lectureHall.code})`
+          : 'giảng đường đã mượn';
+        throw new BadRequestException(
+          `Phiếu mượn này thuộc ${hallLabel}, bắt buộc phải hoàn trả tại đúng tòa nhà đó.`,
+        );
+      }
+
+      const defaultReporter = tx.teacher
+        ? tx.teacher.employeeCode
+          ? `${tx.teacher.name} (${tx.teacher.employeeCode})`
+          : tx.teacher.name
+        : 'Giảng viên';
+
+      const incidentRepo = manager.getRepository(EquipmentIncident);
+
+      // Tập EPC đang mượn (chuẩn hóa viết hoa)
       const borrowedEpcMap = new Map(
-        tx.items.map((item) => [item.equipment.epc, item]),
+        tx.items.map((item) => [(item.equipment.epc || '').trim().toUpperCase(), item]),
       );
 
-      const scannedSet = new Set(scannedEpcList);
-
-      // Cập nhật từng item
+      // Cập nhật từng item và thiết bị tương ứng nguyên tử trong cùng transaction
       for (const item of tx.items) {
-        const epc = item.equipment.epc;
+        const epc = (item.equipment.epc || '').trim().toUpperCase();
+        const equipment = await manager.getRepository(Equipment).findOneBy({ id: item.equipmentId });
+
         if (scannedSet.has(epc)) {
           // Trả đúng
           item.itemStatus = ItemStatus.RETURNED;
           if (eventDate) {
             item.scannedAt = eventDate;
           }
-          const equipment = await manager.getRepository(Equipment).findOneBy({ id: item.equipmentId });
           if (equipment) {
             equipment.status = EquipmentStatus.AVAILABLE;
+            equipment.reportedBy = null;
+            equipment.reportedAt = null;
+            equipment.reportReason = null;
             await manager.save(equipment);
           }
+        } else if (incidentMap.has(epc)) {
+          // Báo hỏng / báo mất nguyên tử
+          const inc = incidentMap.get(epc)!;
+          item.itemStatus =
+            inc.status === EquipmentStatus.LOST ? ItemStatus.LOST : ItemStatus.DAMAGED;
+          if (eventDate) {
+            item.scannedAt = eventDate;
+          }
+          if (equipment) {
+            equipment.status = inc.status;
+            equipment.reportedBy = inc.reportedBy?.trim() || defaultReporter;
+            equipment.reportedAt = eventTime;
+            equipment.reportReason =
+              inc.reason?.trim() ||
+              (inc.status === EquipmentStatus.LOST ? 'Báo mất khi trả' : 'Báo hỏng khi trả');
+            await manager.save(equipment);
+          }
+          if (incidentRepo?.create) {
+            const incEntity = incidentRepo.create({
+              equipmentId: item.equipmentId,
+              transactionId: tx.id,
+              incidentType:
+                inc.status === EquipmentStatus.LOST ? IncidentType.LOST : IncidentType.DAMAGED,
+              status: IncidentStatus.OPEN,
+              reportedBy: inc.reportedBy?.trim() || defaultReporter,
+              reportedAt: eventTime,
+              reason:
+                inc.reason?.trim() ||
+                (inc.status === EquipmentStatus.LOST ? 'Báo mất khi trả' : 'Báo hỏng khi trả'),
+            });
+            await manager.save(incEntity);
+          }
         } else {
-          // Thiếu
+          // Trả thiếu -> ghi nhận MISSING trên item và chuyển thiết bị sang LOST để hiện trong tab Sự cố
           item.itemStatus = ItemStatus.MISSING;
+          if (equipment) {
+            equipment.status = EquipmentStatus.LOST;
+            equipment.reportedBy = defaultReporter;
+            equipment.reportedAt = eventTime;
+            equipment.reportReason = 'Trả thiếu thiết bị khi hoàn trả';
+            await manager.save(equipment);
+          }
+          if (incidentRepo?.create) {
+            const missingEntity = incidentRepo.create({
+              equipmentId: item.equipmentId,
+              transactionId: tx.id,
+              incidentType: IncidentType.MISSING,
+              status: IncidentStatus.OPEN,
+              reportedBy: defaultReporter,
+              reportedAt: eventTime,
+              reason: 'Trả thiếu thiết bị khi hoàn trả',
+            });
+            await manager.save(missingEntity);
+          }
         }
         await manager.save(item);
       }
 
       // Ghi nhận thiết bị quét nhầm (không thuộc transaction này)
-      for (const epc of scannedEpcList) {
+      for (const epc of normalizedScannedEpcs) {
         if (!borrowedEpcMap.has(epc)) {
           const wrongEquipment = await manager.getRepository(Equipment).findOneBy({ epc });
           if (wrongEquipment) {
@@ -268,7 +362,7 @@ export class TransactionsService {
       // Đóng transaction
       tx.status = TransactionStatus.COMPLETED;
       tx.returnClientTxId = normalizedClientTxId;
-      tx.completedAt = eventDate ?? new Date();
+      tx.completedAt = eventTime;
       await manager.save(tx);
 
       return manager.getRepository(Transaction).findOne({

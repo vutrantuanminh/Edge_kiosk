@@ -442,9 +442,11 @@ class KioskDataManager:
         teacher: Dict[str, Any],
         scanned_epc_list: List[str],
         allow_empty: bool = False,
+        incidents: Optional[List[Dict[str, Any]]] = None,
+        lecture_hall_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
-        Thực hiện Trả thiết bị (hỗ trợ cả Online và Offline).
+        Thực hiện Trả thiết bị (hỗ trợ cả Online và Offline, kèm báo sự cố nguyên tử).
         """
         teacher_id = str(teacher.get("id", "")).strip()
         client_tx_id = str(uuid.uuid4())
@@ -457,14 +459,28 @@ class KioskDataManager:
                     scanned_epc_list=scanned_epc_list,
                     client_tx_id=client_tx_id,
                     occurred_at=occurred_at,
+                    incidents=incidents,
+                    lecture_hall_id=lecture_hall_id,
                 )
-                # Giải phóng cache cục bộ
+                # Cập nhật cache cục bộ theo trạng thái thực tế từ Server
                 for it in res.get("items") or []:
                     eq = it.get("equipment")
-                    if eq and it.get("itemStatus") == "returned":
-                        eq_copy = dict(eq)
+                    if not eq:
+                        continue
+                    item_st = (it.get("itemStatus") or "").lower()
+                    if item_st not in ("returned", "damaged", "lost", "missing"):
+                        continue
+                    eq_copy = dict(eq)
+                    if item_st == "returned":
                         eq_copy["status"] = "available"
-                        self.store.upsert_equipment(eq_copy)
+                        eq_copy["reportedBy"] = None
+                        eq_copy["reportedAt"] = None
+                        eq_copy["reportReason"] = None
+                    elif item_st in ("damaged", "lost"):
+                        eq_copy["status"] = item_st
+                    elif item_st == "missing":
+                        eq_copy["status"] = "lost"
+                    self.store.upsert_equipment(eq_copy)
                 self.store.clear_active_borrow(teacher_id)
                 return res
             except NetworkConnectionError as net_err:
@@ -476,6 +492,8 @@ class KioskDataManager:
             client_tx_id=client_tx_id,
             occurred_at=occurred_at,
             allow_empty=allow_empty,
+            incidents=incidents,
+            lecture_hall_id=lecture_hall_id,
         )
         self._notify_status()
         return res

@@ -14,7 +14,9 @@ import { Equipment } from '../equipments/equipment.entity.js';
 export enum ItemStatus {
   BORROWED = 'borrowed',   // đang mượn, chưa trả
   RETURNED = 'returned',   // đã trả đúng
-  MISSING = 'missing',     // mượn nhưng không quét khi trả
+  DAMAGED = 'damaged',     // báo hỏng khi trả
+  LOST = 'lost',           // báo mất khi trả
+  MISSING = 'missing',     // mượn nhưng không quét/không báo khi trả
   WRONG = 'wrong',         // quét thiết bị không thuộc transaction này
 }
 

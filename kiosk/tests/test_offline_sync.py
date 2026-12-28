@@ -155,23 +155,50 @@ class MockAPIClient:
             raise NetworkConnectionError("Connection dropped right after DB commit!")
         return tx
 
-    def return_equipments(self, teacher_id, scanned_epc_list, client_tx_id=None, occurred_at=None):
+    def return_equipments(self, teacher_id, scanned_epc_list, client_tx_id=None, occurred_at=None, incidents=None, lecture_hall_id=None):
         self._ensure_online()
         if client_tx_id and client_tx_id in self.committed_cids:
             return self.committed_cids[client_tx_id]
-        tx = self.active_txs.pop(teacher_id, None)
+        tx = self.active_txs.get(teacher_id)
         if not tx:
             raise BackendAPIError("No active borrow transaction found", 404)
+        if lecture_hall_id and tx.get("lectureHallId") and tx["lectureHallId"] != lecture_hall_id:
+            raise BackendAPIError("Phiếu mượn thuộc giảng đường khác.", 400)
+        self.active_txs.pop(teacher_id, None)
+        scanned_set = {e.strip().upper() for e in (scanned_epc_list or [])}
+        inc_map = {
+            str(i.get("epc", "")).strip().upper(): i
+            for i in (incidents or [])
+            if i.get("epc")
+        }
+        event_time = occurred_at or utc_now_iso()
         for it in tx["items"]:
-            epc = it["equipment"]["epc"]
-            if epc in scanned_epc_list:
+            epc = it["equipment"]["epc"].strip().upper()
+            eq = self.equipments[it["equipment"]["id"]]
+            if epc in scanned_set:
                 it["itemStatus"] = "returned"
-                self.equipments[it["equipment"]["id"]]["status"] = "available"
+                eq["status"] = "available"
+                eq["reportedBy"] = None
+                eq["reportedAt"] = None
+                eq["reportReason"] = None
+            elif epc in inc_map:
+                inc = inc_map[epc]
+                st = "lost" if inc.get("status") == "lost" else "damaged"
+                it["itemStatus"] = st
+                eq["status"] = st
+                eq["reportedBy"] = inc.get("reportedBy")
+                eq["reportedAt"] = event_time
+                eq["reportReason"] = inc.get("reason")
             else:
                 it["itemStatus"] = "missing"
+                eq["status"] = "lost"
+                eq["reportedBy"] = "Giảng viên"
+                eq["reportedAt"] = event_time
+                eq["reportReason"] = "Trả thiếu thiết bị khi hoàn trả"
+            it["equipment"] = dict(eq)
         tx["status"] = "completed"
         tx["returnClientTxId"] = client_tx_id
-        tx["completedAt"] = occurred_at or utc_now_iso()
+        tx["completedAt"] = event_time
         if client_tx_id:
             self.committed_cids[client_tx_id] = tx
         self.calls.append({"action": "RETURN", "cid": client_tx_id})
@@ -197,6 +224,8 @@ class MockAPIClient:
                 payload["scannedEpcList"],
                 payload.get("clientTxId"),
                 payload.get("occurredAt"),
+                payload.get("incidents"),
+                payload.get("lectureHallId"),
             )
         elif method == "POST" and endpoint == "/equipments":
             eid = payload.get("id") or str(uuid.uuid4())
@@ -352,6 +381,105 @@ class TestOfflineSyncArchitecture(unittest.TestCase):
         self.assertEqual(snap["conflict"], 1)
         self.assertEqual(snap["synced"], 1)
         self.assertIn(new_eq["id"], self.mock_api.equipments)
+
+    def test_offline_return_with_incidents_and_missing_is_atomic(self):
+        # Thêm 2 thiết bị nữa rồi kéo cache
+        eq2_id = "33333333-3333-4333-8333-333333333333"
+        eq3_id = "44444444-4444-4444-8444-444444444444"
+        self.mock_api.equipments[eq2_id] = {
+            "id": eq2_id,
+            "epc": "EPC-HDMI-002",
+            "name": "HDMI #2",
+            "type": "HDMI",
+            "room": "101",
+            "lectureHallId": "hall-1",
+            "status": "available",
+        }
+        self.mock_api.equipments[eq3_id] = {
+            "id": eq3_id,
+            "epc": "EPC-REM-003",
+            "name": "Remote #3",
+            "type": "Remote",
+            "room": None,
+            "lectureHallId": "hall-1",
+            "status": "available",
+        }
+        self.dm.refresh_caches_from_server(force=True)
+
+        # Ngắt mạng
+        self.mock_api.online = False
+        self.dm.run_sync_cycle()
+        teacher = self.mock_api.teachers[0]
+        eq1 = self.dm.get_equipment_by_epc("EPC-MICRO-001")
+        eq2 = self.dm.get_equipment_by_epc("EPC-HDMI-002")
+        eq3 = self.dm.get_equipment_by_epc("EPC-REM-003")
+
+        # Mượn 3 thiết bị offline
+        self.dm.borrow_equipments(teacher, [eq1, eq2, eq3], "hall-1")
+        self.assertEqual(self.store.count_pending(), 1)
+
+        # Trả offline: eq1 returned, eq2 damaged, eq3 missing
+        res_ret = self.dm.return_equipments(
+            teacher,
+            ["EPC-MICRO-001"],
+            incidents=[
+                {
+                    "epc": "EPC-HDMI-002",
+                    "status": "damaged",
+                    "reportedBy": "Tuấn Minh (GVABC)",
+                    "reason": "Báo hỏng khi trả",
+                }
+            ],
+        )
+        # Chỉ sinh 1 lệnh RETURN duy nhất (tổng hàng đợi = BORROW + RETURN = 2)
+        self.assertEqual(self.store.count_pending(), 2)
+        pending_items = self.store.get_pending_items()
+        self.assertEqual([it["action_type"] for it in pending_items], ["BORROW", "RETURN"])
+
+        statuses = {it["equipment"]["epc"]: it["itemStatus"] for it in res_ret["items"]}
+        self.assertEqual(statuses["EPC-MICRO-001"], "returned")
+        self.assertEqual(statuses["EPC-HDMI-002"], "damaged")
+        self.assertEqual(statuses["EPC-REM-003"], "missing")
+
+        # Kiểm tra cache cục bộ
+        self.assertEqual(self.dm.get_equipment_by_epc("EPC-MICRO-001")["status"], "available")
+        cached_eq2 = self.dm.get_equipment_by_epc("EPC-HDMI-002")
+        self.assertEqual(cached_eq2["status"], "damaged")
+        self.assertEqual(cached_eq2["reportedBy"], "Tuấn Minh (GVABC)")
+        self.assertEqual(cached_eq2["reportReason"], "Báo hỏng khi trả")
+        cached_eq3 = self.dm.get_equipment_by_epc("EPC-REM-003")
+        self.assertEqual(cached_eq3["status"], "lost")
+        self.assertEqual(cached_eq3["reportReason"], "Trả thiếu thiết bị khi hoàn trả")
+
+        # Sync lên server
+        self.mock_api.online = True
+        snap = self.dm.run_sync_cycle()
+        self.assertEqual(snap["pending"], 0)
+        self.assertEqual(snap["conflict"], 0)
+        self.assertEqual(snap["synced"], 2)
+        self.assertEqual(self.mock_api.equipments[eq1["id"]]["status"], "available")
+        self.assertEqual(self.mock_api.equipments[eq2["id"]]["status"], "damaged")
+        self.assertEqual(self.mock_api.equipments[eq2["id"]]["reportedBy"], "Tuấn Minh (GVABC)")
+        self.assertEqual(self.mock_api.equipments[eq3["id"]]["status"], "lost")
+        self.assertEqual(self.mock_api.equipments[eq3["id"]]["reportReason"], "Trả thiếu thiết bị khi hoàn trả")
+
+    def test_offline_delete_borrowed_equipment_rejected(self):
+        self.mock_api.online = False
+        self.dm.run_sync_cycle()
+        teacher = self.mock_api.teachers[0]
+        eq = self.dm.get_equipment_by_epc("EPC-MICRO-001")
+        self.dm.borrow_equipments(teacher, [eq], "hall-1")
+        with self.assertRaises(OfflineBusinessError):
+            self.dm.delete_equipment(eq["id"])
+
+    def test_offline_return_wrong_hall_rejected(self):
+        self.mock_api.online = False
+        self.dm.run_sync_cycle()
+        teacher = self.mock_api.teachers[0]
+        eq = self.dm.get_equipment_by_epc("EPC-MICRO-001")
+        self.dm.borrow_equipments(teacher, [eq], "hall-1")
+        with self.assertRaises(OfflineBusinessError):
+            self.dm.return_equipments(teacher, ["EPC-MICRO-001"], lecture_hall_id="hall-2")
 
 
 def run_live_backend_e2e_test():

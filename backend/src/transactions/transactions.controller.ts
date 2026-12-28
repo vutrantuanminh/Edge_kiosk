@@ -50,6 +50,8 @@ export class TransactionsController {
       dto.scannedEpcList,
       dto.clientTxId,
       dto.occurredAt,
+      dto.incidents,
+      dto.lectureHallId,
     );
   }
 
