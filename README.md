@@ -88,11 +88,18 @@ Edge_kiosk/
 ### 1. Khởi động Máy chủ Backend (Laptop / Server)
 ```bash
 cd backend
-npm run build
-npm run start:prod
+npm ci
+# Tạo .env từ .env.example và điền thông tin PostgreSQL, KIOSK_API_KEY, CORS_ORIGIN.
+# Với cơ sở dữ liệu trống, chạy migration trước khi khởi động production.
+npm run migration:run
+NODE_ENV=production npm run start:prod
 # Hoặc chạy chế độ dev: npm run start:dev
 ```
 *API mặc định chạy tại: `http://0.0.0.0:3002/api`.*
+
+Với cơ sở dữ liệu đã có bảng, sao lưu và đối chiếu schema trước khi áp dụng migration. Migration khởi tạo chỉ dành cho cơ sở dữ liệu trống. Chạy `npm run seed` trên cơ sở dữ liệu demo nếu cần dữ liệu mẫu.
+
+Đặt `KIOSK_BACKEND_URL`, `KIOSK_API_KEY` và `KIOSK_HALL_CODE` trên Jetson. Mã mặc định là `D9`, còn dữ liệu seed có `GDA`, `GDB`, `GDC`. Với Web Admin, nhập khóa trong ô **Khóa API** và bấm **Kiểm tra**. Các phím giả lập chỉ bật trong simulator hoặc khi đặt `KIOSK_DEMO_KEYS=1`.
 
 ### 2. Khởi chạy Giao diện Kiosk trên Jetson Nano
 Chạy trực tiếp trên Jetson Nano:
@@ -114,6 +121,9 @@ Hoặc đồng bộ mã nguồn từ máy tính sang Jetson và kích hoạt:
 ### 4. Kiểm thử Offline & Đồng bộ Kiosk
 ```bash
 python3 kiosk/tests/test_offline_sync.py
+# Chỉ chạy trên backend thử nghiệm riêng có ít nhất một giảng đường.
+# Bài kiểm tra giữ lại giao dịch, thiết bị và giáo viên mẫu trong DB.
+python3 kiosk/tests/test_offline_sync.py --live
 ```
 
 Trên Jetson, để giữ địa chỉ API sau khi khởi động lại, đặt biến trong

@@ -170,23 +170,18 @@ describe('TeachersService', () => {
   });
 
   describe('remove', () => {
-    it('should delete teacher and cascade transactions if any', async () => {
+    it('should deactivate teachers with history', async () => {
       mockTeacherRepo.findOneBy.mockResolvedValue({ ...mockTeacher });
-      mockTxRepo.count.mockResolvedValue(0);
-      mockTxRepo.find = vi.fn().mockResolvedValue([{ id: 'tx-1' }]);
-      mockTxRepo.remove = vi.fn().mockResolvedValue([{ id: 'tx-1' }]);
-
+      mockTxRepo.count.mockResolvedValueOnce(0).mockResolvedValueOnce(1).mockResolvedValueOnce(0);
       const result = await service.remove(mockTeacher.id);
-      expect(result.success).toBe(true);
-      expect(result.action).toBe('deleted');
-      expect(mockTxRepo.remove).toHaveBeenCalled();
-      expect(mockTeacherRepo.remove).toHaveBeenCalled();
+      expect(result.action).toBe('deactivated');
+      expect(result.teacher?.status).toBe(TeacherStatus.INACTIVE);
+      expect(mockTeacherRepo.remove).not.toHaveBeenCalled();
     });
 
     it('should delete teacher when 0 transactions exist', async () => {
       mockTeacherRepo.findOneBy.mockResolvedValue({ ...mockTeacher });
       mockTxRepo.count.mockResolvedValue(0);
-      mockTxRepo.find = vi.fn().mockResolvedValue([]);
 
       const result = await service.remove(mockTeacher.id);
       expect(result.success).toBe(true);

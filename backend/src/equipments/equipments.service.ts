@@ -61,7 +61,7 @@ export class EquipmentsService {
   /** Hot path: gọi sau mỗi lần RFID Single Scan */
   async findByEpc(epc: string): Promise<Equipment> {
     const equipment = await this.equipmentRepo.findOne({
-      where: { epc },
+      where: { epc: epc.trim().toUpperCase() },
       relations: { lectureHall: true, createdByManager: true },
     });
     if (!equipment) throw new NotFoundException(`No equipment registered for EPC: ${epc}`);
@@ -76,7 +76,9 @@ export class EquipmentsService {
       }
     }
 
-    const exists = await this.equipmentRepo.findOneBy({ epc: dto.epc });
+    const epc = dto.epc.trim().toUpperCase();
+    if (!epc) throw new BadRequestException('Mã thẻ RFID trống.');
+    const exists = await this.equipmentRepo.findOneBy({ epc });
     if (exists) throw new ConflictException(`EPC ${dto.epc} is already registered`);
 
     let lectureHallId = dto.lectureHallId;
@@ -87,8 +89,10 @@ export class EquipmentsService {
       }
     }
 
+    if (!lectureHallId) throw new BadRequestException('Cần tạo giảng đường trước khi thêm thiết bị.');
     const equipment = this.equipmentRepo.create({
       ...dto,
+      epc,
       lectureHallId,
     });
     return this.equipmentRepo.save(equipment);
@@ -114,12 +118,26 @@ export class EquipmentsService {
   }
 
   async update(id: string, dto: UpdateEquipmentDto): Promise<Equipment> {
-    const equipment = await this.findById(id);
+    if (dto.epc !== undefined) {
+      dto.epc = dto.epc.trim().toUpperCase();
+      if (!dto.epc) throw new BadRequestException('Mã thẻ RFID trống.');
+    }
+    return this.dataSource.transaction(async manager => {
+      const repo = manager.getRepository(Equipment);
+      const incidentRepo = manager.getRepository(EquipmentIncident);
+      const equipment = await repo.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+      if (!equipment) throw new NotFoundException(`Equipment ${id} not found`);
+      if (dto.status === EquipmentStatus.BORROWED ||
+          (equipment.status === EquipmentStatus.BORROWED &&
+           (dto.status !== undefined || (dto.epc && dto.epc !== equipment.epc) ||
+            (dto.lectureHallId && dto.lectureHallId !== equipment.lectureHallId)))) {
+        throw new BadRequestException('Trạng thái mượn, mã thẻ và giảng đường phải khớp với phiếu mượn.');
+      }
     const prevStatus = equipment.status;
     const prevReportedAtMs = equipment.reportedAt ? new Date(equipment.reportedAt).getTime() : null;
 
     if (dto.epc && dto.epc !== equipment.epc) {
-      const exists = await this.equipmentRepo.findOneBy({ epc: dto.epc });
+      const exists = await repo.findOneBy({ epc: dto.epc });
       if (exists) {
         throw new ConflictException(`EPC ${dto.epc} is already registered`);
       }
@@ -152,11 +170,10 @@ export class EquipmentsService {
       equipment.reportReason = null;
     }
 
-    const saved = await this.equipmentRepo.save(equipment);
+    const saved = await repo.save(equipment);
 
-    if (this.incidentRepo) {
       if (saved.status === EquipmentStatus.AVAILABLE && prevStatus !== EquipmentStatus.AVAILABLE) {
-        await this.incidentRepo.update(
+        await incidentRepo.update(
           { equipmentId: saved.id, status: IncidentStatus.OPEN },
           {
             status: IncidentStatus.RESOLVED,
@@ -169,7 +186,7 @@ export class EquipmentsService {
         (prevStatus !== saved.status ||
           (saved.reportedAt ? new Date(saved.reportedAt).getTime() : null) !== prevReportedAtMs)
       ) {
-        const inc = this.incidentRepo.create({
+        const inc = incidentRepo.create({
           equipmentId: saved.id,
           transactionId: null,
           incidentType:
@@ -181,11 +198,10 @@ export class EquipmentsService {
             saved.reportReason ||
             (saved.status === EquipmentStatus.LOST ? 'Báo mất thiết bị' : 'Báo hỏng thiết bị'),
         });
-        await this.incidentRepo.save(inc);
+        await incidentRepo.save(inc);
       }
-    }
-
-    return saved;
+      return saved;
+    });
   }
 
   async remove(id: string): Promise<void> {
@@ -213,7 +229,10 @@ export class EquipmentsService {
         );
       }
 
-      await manager.getRepository(TransactionItem).delete({ equipmentId: id });
+      if (await manager.getRepository(TransactionItem).countBy({ equipmentId: id }) ||
+          await manager.getRepository(EquipmentIncident).countBy({ equipmentId: id })) {
+        throw new BadRequestException('Thiết bị đã có lịch sử. Hãy chuyển sang Bảo trì để giữ lại dữ liệu.');
+      }
       await manager.getRepository(Equipment).delete(id);
     });
   }

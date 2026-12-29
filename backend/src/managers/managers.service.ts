@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Manager } from './manager.entity.js';
+import { Manager, ManagerStatus } from './manager.entity.js';
 import { LectureHall } from '../lecture-halls/lecture-hall.entity.js';
 import { CreateManagerDto } from './dto/create-manager.dto.js';
 import { UpdateManagerDto } from './dto/update-manager.dto.js';
@@ -44,8 +44,8 @@ export class ManagersService {
   async findByRfid(rfidCardEpc: string): Promise<Manager> {
     const epc = rfidCardEpc.trim().toUpperCase();
     const manager = await this.managerRepo.findOne({
-      where: { rfidCardEpc: epc },
-      relations: { lectureHall: true, createdTeachers: true, createdEquipments: true },
+      where: { rfidCardEpc: epc, status: ManagerStatus.ACTIVE },
+      relations: { lectureHall: true },
     });
     if (!manager) {
       throw new NotFoundException(`Không tìm thấy cán bộ quản lý với thẻ RFID "${rfidCardEpc}"`);

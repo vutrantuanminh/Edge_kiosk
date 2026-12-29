@@ -22,7 +22,7 @@ from typing import Optional, Dict, Any, List, Callable
 
 from core.config import KIOSK_HALL_CODE
 from core.api_client import KioskAPIClient, BackendAPIError, NetworkConnectionError
-from core.offline_store import OfflineStore, OfflineBusinessError, utc_now_iso
+from core.offline_store import OfflineStore, utc_now_iso
 
 logger = logging.getLogger("KioskDataManager")
 
@@ -184,11 +184,12 @@ class KioskDataManager:
                     self.is_syncing = True
                 self._notify_status()
 
-                flushed_ok = self.flush_pending_queue()
-
-                with self._state_lock:
-                    self.is_syncing = False
-                self._notify_status()
+                try:
+                    flushed_ok = self.flush_pending_queue()
+                finally:
+                    with self._state_lock:
+                        self.is_syncing = False
+                    self._notify_status()
 
                 if flushed_ok and self.store.count_pending() == 0:
                     # Đã đẩy sạch hàng đợi -> làm mới ngay toàn bộ cache từ PostgreSQL
@@ -222,8 +223,10 @@ class KioskDataManager:
                 endpoint = item["endpoint"]
                 try:
                     payload = json.loads(item["payload_json"])
-                except Exception:
-                    payload = {}
+                except ValueError:
+                    self.store.mark_conflict(qid, "Dữ liệu hàng đợi không hợp lệ")
+                    self._notify_status()
+                    continue
 
                 try:
                     logger.info(f"[SyncWorker] Đang đồng bộ #{qid} {action} ({method} {endpoint})...")
@@ -240,6 +243,11 @@ class KioskDataManager:
                     return False
 
                 except BackendAPIError as api_err:
+                    if api_err.status_code in (401, 403):
+                        self.store.mark_retry(qid, str(api_err))
+                        self._mark_offline(str(api_err))
+                        return False
+
                     # Trường hợp xóa thiết bị mà trên server đã xóa rồi -> xem như xong
                     if action == "DELETE_EQUIPMENT" and api_err.status_code == 404:
                         self.store.mark_synced(qid)
@@ -284,14 +292,14 @@ class KioskDataManager:
                 return False
             self.store.replace_active_borrows(active_txs)
 
-            history = self.api_client.get_transactions()
+            history = self.api_client.get_transactions(limit=100)
             self.store.replace_transactions_history(history, limit=100)
 
             self.store.prune_synced(keep_days=7)
             self._last_cache_refresh = time.time()
             return True
 
-        except NetworkConnectionError as e:
+        except (NetworkConnectionError, BackendAPIError) as e:
             self._mark_offline(str(e))
             return False
         except Exception as e:
@@ -384,7 +392,7 @@ class KioskDataManager:
     def get_transactions(self) -> List[Dict[str, Any]]:
         if not self.should_use_local_store():
             try:
-                txs = self.api_client.get_transactions()
+                txs = self.api_client.get_transactions(limit=100)
                 self.store.replace_transactions_history(txs, limit=100)
                 return txs
             except NetworkConnectionError as e:
@@ -454,7 +462,9 @@ class KioskDataManager:
 
         if not self.should_use_local_store():
             try:
+                active = self.store.get_active_borrow(teacher_id) or {}
                 res = self.api_client.return_equipments(
+                    borrow_ref=active.get("clientTxId") or active.get("id"),
                     teacher_id=teacher_id,
                     scanned_epc_list=scanned_epc_list,
                     client_tx_id=client_tx_id,

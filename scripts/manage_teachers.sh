@@ -8,6 +8,14 @@ set -o pipefail
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
 DIR="$( cd "$SCRIPT_DIR/.." && pwd )"
+curl() {
+    if [[ -n "${KIOSK_API_KEY:-}" ]]; then
+        command curl -H "X-Kiosk-Key: $KIOSK_API_KEY" "$@"
+    else
+        command curl "$@"
+    fi
+}
+
 BACKEND_URL="${API_URL:-${KIOSK_BACKEND_URL:-http://localhost:3002/api}}"
 
 # Tim moi truong Python ho tro OpenCV va Face Recognition
@@ -437,9 +445,6 @@ cmd_delete_teacher() {
         echo ""
         echo "[THANH CONG] $msg"
 
-        # Don dep file khuon mat tren disk neu co
-        rm -f "$DIR/kiosk/data/teachers/${code}_"* 2>/dev/null
-        echo "[THONG BAO] Da don dep du lieu khuon mat cua giao vien tren disk."
     else
         local err_msg
         err_msg=$(echo "$body" | jq -r '.message // "Loi khong xac dinh"')

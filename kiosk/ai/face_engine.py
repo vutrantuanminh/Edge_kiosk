@@ -5,6 +5,7 @@ Hỗ trợ quy mô 1:1000 đến 1:2000 với thời gian truy xuất < 0.1 giâ
 """
 
 import os
+import tempfile
 import sys
 import time
 import json
@@ -42,7 +43,7 @@ class FaceEngine:
             return [self.encodings_matrix[i] for i in range(len(self.encodings_matrix))]
         return []
 
-    def remove_teacher(self, employee_code: str, sync_to_disk: bool = True) -> bool:
+    def remove_teacher(self, employee_code: str, sync_to_disk: bool = True, delete_files: bool = True) -> bool:
         """
         Xóa một giáo viên khỏi RAM và file teachers_db.npz.
         Đồng thời xóa các file .npy, .jpg liên quan trong data_dir.
@@ -55,7 +56,7 @@ class FaceEngine:
                 break
 
         # Xóa các file vật lý trên đĩa
-        if os.path.exists(self.data_dir):
+        if delete_files and os.path.exists(self.data_dir):
             for fname in os.listdir(self.data_dir):
                 if fname.upper().startswith(f"{target_code}_") or fname.upper().startswith(f"{target_code}."):
                     try:
@@ -105,11 +106,11 @@ class FaceEngine:
             if removed_codes:
                 print(f"🗑️ [FaceEngine] Phát hiện {len(removed_codes)} giáo viên đã bị xóa trên Web Admin: {removed_codes}. Đang loại bỏ khỏi Kiosk...")
                 for code in removed_codes:
-                    self.remove_teacher(code, sync_to_disk=False)
+                    self.remove_teacher(code, sync_to_disk=False, delete_files=False)
                 has_changes = True
 
             # 2. Cập nhật ID thật từ database cho các giáo viên nếu ID cũ bị lệch
-            for i, t in enumerate(self.known_teachers):
+            for t in self.known_teachers:
                 code = t.get("employeeCode", "").upper()
                 if code in db_by_code:
                     real_id = db_by_code[code].get("id")
@@ -152,7 +153,7 @@ class FaceEngine:
                             print(f"✅ [FaceEngine] Đã nạp thành công {len(self.known_teachers)} giáo viên vào RAM Kiosk!")
                             return res
             except Exception as e:
-                pass
+                print(f"⚠️ [FaceEngine] Lỗi đồng bộ: {e}")
 
         # 2. Kiểm tra file cache mtime cục bộ
         if os.path.exists(self.db_file):
@@ -182,12 +183,12 @@ class FaceEngine:
             # 1. Kiểm tra xem file gộp teachers_db.npz đã có chưa
             if os.path.exists(self.db_file):
                 try:
-                    data = np.load(self.db_file, allow_pickle=True)
-                    raw_matrix = data["encodings"]
-                    raw_meta = str(data["metadata"])
+                    with np.load(self.db_file, allow_pickle=False) as data:
+                        raw_matrix = data["encodings"]
+                        raw_meta = str(data["metadata"])
                     teachers = json.loads(raw_meta)
 
-                    if len(raw_matrix) == len(teachers) and len(raw_matrix) > 0:
+                    if raw_matrix.shape == (len(teachers), 128) and np.isfinite(raw_matrix).all():
                         self.encodings_matrix = raw_matrix.astype(np.float32)
                         self.known_teachers = teachers
                         self.is_loaded = True
@@ -243,10 +244,12 @@ class FaceEngine:
 
         # 1. Thử lấy danh sách giáo viên từ Backend nếu có kết nối
         db_teachers_by_code: Dict[str, Dict[str, Any]] = {}
+        fetched = False
         if sync_with_backend:
             if self.api_client.check_health():
                 try:
-                    teachers = self.api_client.get_teachers()
+                    teachers = self.api_client.get_teachers(status="active")
+                    fetched = True
                     for t in teachers:
                         code = t.get("employeeCode", "").upper()
                         if code:
@@ -258,7 +261,8 @@ class FaceEngine:
         for code, t in db_teachers_by_code.items():
             name_clean = t.get("name", "").replace(" ", "_")
             emb_file = t.get("embeddingPath")
-            if not emb_file or not os.path.exists(emb_file):
+            if (not emb_file or os.path.dirname(os.path.abspath(emb_file)) != os.path.abspath(self.data_dir)
+                    or not os.path.isfile(emb_file)):
                 standard_file = os.path.join(self.data_dir, f"{code}_{name_clean}.npy")
                 fallback_file = os.path.join(self.data_dir, f"{code}.npy")
                 if os.path.exists(standard_file):
@@ -281,7 +285,7 @@ class FaceEngine:
 
         # 3. Quét thêm các file .npy còn lại trong DATA_DIR
         # Chỉ nạp fallback nếu Backend hoàn toàn không có kết nối
-        if not db_teachers_by_code:
+        if not fetched:
             loaded_codes = {t.get("employeeCode", "").upper() for t in teacher_list}
             npy_files = [f for f in os.listdir(self.data_dir) if f.endswith(".npy") and not f.startswith(".")]
             for filename in npy_files:
@@ -306,21 +310,6 @@ class FaceEngine:
                         loaded_codes.add(code)
                     except Exception as e:
                         print(f"❌ [FaceEngine] Lỗi đọc file phụ {filename}: {e}")
-        else:
-            # Nếu có kết nối Backend, dọn sạch mọi file .npy mồ côi không có trên DB
-            valid_codes = set(db_teachers_by_code.keys())
-            npy_files = [f for f in os.listdir(self.data_dir) if f.endswith(".npy") and not f.startswith(".")]
-            for filename in npy_files:
-                code = filename.split("_")[0].replace(".npy", "").upper()
-                if code not in valid_codes:
-                    try:
-                        os.remove(os.path.join(self.data_dir, filename))
-                        jpg_file = os.path.join(self.data_dir, filename.replace(".npy", ".jpg"))
-                        if os.path.exists(jpg_file):
-                            os.remove(jpg_file)
-                    except Exception:
-                        pass
-
         # 4. Lưu lại thành ma trận NumPy
         if len(enc_list) > 0:
             self.encodings_matrix = np.array(enc_list, dtype=np.float32)
@@ -337,13 +326,16 @@ class FaceEngine:
         try:
             if self.encodings_matrix is not None:
                 meta_json = json.dumps(self.known_teachers, ensure_ascii=False)
-                np.savez_compressed(
-                    self.db_file,
-                    encodings=self.encodings_matrix,
-                    metadata=meta_json
-                )
-                if os.path.exists(self.db_file):
-                    self.last_db_mtime = os.path.getmtime(self.db_file)
+                with tempfile.NamedTemporaryFile(dir=self.data_dir, suffix=".tmp", delete=False) as tmp:
+                    temp_path = tmp.name
+                try:
+                    with open(temp_path, "wb") as stream:
+                        np.savez_compressed(stream, encodings=self.encodings_matrix, metadata=meta_json)
+                    os.replace(temp_path, self.db_file)
+                finally:
+                    if os.path.exists(temp_path):
+                        os.unlink(temp_path)
+                self.last_db_mtime = os.path.getmtime(self.db_file)
         except Exception as e:
             print(f"❌ [FaceEngine] Lỗi lưu {self.db_file}: {e}")
 

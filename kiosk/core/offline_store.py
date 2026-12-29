@@ -11,7 +11,7 @@ import json
 import sqlite3
 import threading
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any, List
 
 from core.config import KIOSK_ROOT
@@ -22,7 +22,7 @@ DEFAULT_DB_PATH = os.path.join(KIOSK_ROOT, "data", "offline_store.db")
 
 def utc_now_iso() -> str:
     """Trả về chuỗi thời gian UTC chuẩn ISO-8601 (tương thích Python 3.6)."""
-    return datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
 
 class OfflineBusinessError(Exception):
@@ -685,7 +685,7 @@ class OfflineStore:
                 conn.close()
 
     def prune_synced(self, keep_days: int = 7) -> int:
-        cutoff = (datetime.utcnow() - timedelta(days=keep_days)).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=keep_days)).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
         with self._lock:
             conn = self._connect()
             try:
@@ -746,7 +746,10 @@ class OfflineStore:
                     ).fetchone()
                     conn.execute("COMMIT;")
                     if existing_active:
-                        return json.loads(existing_active["data_json"])
+                        existing = json.loads(existing_active["data_json"])
+                        if existing.get("clientTxId") == cid:
+                            return existing
+                    raise OfflineBusinessError("Mã giao dịch đã được sử dụng.")
 
                 # 2. Kiểm tra giáo viên có lượt mượn đang active không
                 active_row = conn.execute(
@@ -773,6 +776,8 @@ class OfflineStore:
                     eq_obj = json.loads(row["data_json"])
                     if not resolved_hall_id:
                         resolved_hall_id = row["lecture_hall_id"] or eq_obj.get("lectureHallId")
+                    if not resolved_hall_id or row["lecture_hall_id"] != resolved_hall_id:
+                        raise OfflineBusinessError("Thiết bị không thuộc giảng đường của phiếu mượn.")
                     eq_obj["status"] = "borrowed"
                     updated_eqs.append(eq_obj)
                     conn.execute(
@@ -891,6 +896,8 @@ class OfflineStore:
                     or ("Báo mất khi trả" if inc_status == "lost" else "Báo hỏng khi trả")
                 ).strip(),
             }
+            if inc_epc in norm_epcs or inc_epc in incident_map:
+                raise OfflineBusinessError("Mỗi thiết bị chỉ được chọn một trạng thái khi trả.")
             incident_map[inc_epc] = inc_entry
             normalized_incidents.append(inc_entry)
 
@@ -919,6 +926,12 @@ class OfflineStore:
 
                 if active_row:
                     active_tx = json.loads(active_row["data_json"])
+                    expected = {
+                        (item.get("equipment", {}).get("epc") or "").strip().upper()
+                        for item in active_tx.get("items", [])
+                    }
+                    if not incident_map.keys() <= expected or not expected.intersection(scanned_set | incident_map.keys()):
+                        raise OfflineBusinessError("Kiểm tra lại danh sách thiết bị thuộc phiếu mượn.")
                     tx_id = active_tx.get("id") or cid
                     hall_id = active_tx.get("lectureHallId")
                     if lecture_hall_id and hall_id and str(hall_id) != str(lecture_hall_id):
@@ -1049,6 +1062,8 @@ class OfflineStore:
                     "clientTxId": cid,
                     "occurredAt": occ,
                 }
+                if active_row:
+                    payload["borrowRef"] = active_tx.get("clientTxId") or tx_id
                 if normalized_incidents:
                     payload["incidents"] = normalized_incidents
                 if lecture_hall_id:
@@ -1160,6 +1175,14 @@ class OfflineStore:
                 if not row:
                     raise OfflineBusinessError("Không tìm thấy thiết bị trong bộ đệm cục bộ để sửa.")
                 eq_obj = json.loads(row["data_json"])
+                if data.get("status") == "borrowed" or (
+                    eq_obj.get("status") == "borrowed" and (
+                        "status" in data or any(
+                            key in data and data[key] != eq_obj.get(key) for key in ("epc", "lectureHallId")
+                        )
+                    )
+                ):
+                    raise OfflineBusinessError("Không thể thay đổi thông tin mượn ngoài phiếu mượn.")
                 eq_obj.update(data)
                 eq_obj["offline"] = True
                 conn.execute(

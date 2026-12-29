@@ -8,7 +8,6 @@ Tương thích Python 3.6+ (Jetson Nano) và Python 3.12+ (Laptop).
 
 import os
 import sys
-import json
 import uuid
 import shutil
 import tempfile
@@ -120,7 +119,7 @@ class MockAPIClient:
         self._ensure_online()
         return self.active_txs.get(teacher_id)
 
-    def get_transactions(self):
+    def get_transactions(self, limit=None):
         self._ensure_online()
         return list(self.active_txs.values())
 
@@ -155,7 +154,7 @@ class MockAPIClient:
             raise NetworkConnectionError("Connection dropped right after DB commit!")
         return tx
 
-    def return_equipments(self, teacher_id, scanned_epc_list, client_tx_id=None, occurred_at=None, incidents=None, lecture_hall_id=None):
+    def return_equipments(self, teacher_id, scanned_epc_list, client_tx_id=None, occurred_at=None, incidents=None, lecture_hall_id=None, borrow_ref=None):
         self._ensure_online()
         if client_tx_id and client_tx_id in self.committed_cids:
             return self.committed_cids[client_tx_id]
@@ -486,19 +485,16 @@ def run_live_backend_e2e_test():
     """
     Kiểm thử E2E thật với NestJS Backend + PostgreSQL đang chạy ở BACKEND_URL.
     Tạo dữ liệu test tạm thời -> kéo cache -> ngắt kết nối (URL giả) -> mượn/trả offline ->
-    nối lại URL thật -> sync -> kiểm chứng dữ liệu trong PostgreSQL -> dọn dẹp sạch dữ liệu test!
+    nối lại URL thật -> sync -> kiểm chứng dữ liệu trong PostgreSQL trên cơ sở dữ liệu thử nghiệm riêng.
     """
     from core.config import BACKEND_URL
     live_url = BACKEND_URL
     probe = KioskAPIClient(base_url=live_url)
     if not probe.check_health():
-        print(f"⚠️ [LIVE E2E] Backend chưa chạy ở {live_url}, bỏ qua phần live E2E.")
-        return
+        raise RuntimeError(f"Backend thử nghiệm chưa chạy ở {live_url}")
 
     print(f"\n🚀 [LIVE E2E] Bắt đầu kiểm thử E2E Offline -> Online Sync với {live_url}...")
     tmp_dir = tempfile.mkdtemp(prefix="kiosk_live_e2e_")
-    created_eq_id = None
-    created_teacher_id = None
     try:
         halls = probe.get_lecture_halls()
         assert len(halls) > 0, "Cần ít nhất 1 giảng đường trong DB"
@@ -512,7 +508,6 @@ def run_live_backend_e2e_test():
             name="Test Offline Sync Teacher",
             department="Test",
         )
-        created_teacher_id = teacher["id"]
 
         # Tạo thiết bị test tạm
         test_epc = f"EPC-SYNC-{str(uuid.uuid4())[:8].upper()}"
@@ -577,17 +572,6 @@ def run_live_backend_e2e_test():
 
         print("✅ [LIVE E2E] Kiểm thử E2E Offline -> Online Sync trên PostgreSQL THÀNH CÔNG 100%!")
     finally:
-        # Dọn dẹp dữ liệu test khỏi PostgreSQL
-        if created_eq_id:
-            try:
-                probe.delete_equipment(created_eq_id)
-            except Exception:
-                pass
-        if created_teacher_id:
-            try:
-                probe.delete_teacher(created_teacher_id, hard=True)
-            except Exception:
-                pass
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
@@ -598,4 +582,5 @@ if __name__ == "__main__":
     result = runner.run(suite)
     if not result.wasSuccessful():
         sys.exit(1)
-    run_live_backend_e2e_test()
+    if "--live" in sys.argv:
+        run_live_backend_e2e_test()

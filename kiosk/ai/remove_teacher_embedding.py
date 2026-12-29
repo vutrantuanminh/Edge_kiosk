@@ -36,23 +36,10 @@ def main():
         engine.load_known_teachers(sync_with_backend=False)
         removed = engine.remove_teacher(code, sync_to_disk=True)
 
-        # Xóa các file .npy và .jpg trong data_dir mang tên code
-        deleted_files = []
-        if os.path.exists(data_dir):
-            for fname in os.listdir(data_dir):
-                if fname.upper().startswith(f"{code}_") or fname.upper().startswith(f"{code}."):
-                    fp = os.path.join(data_dir, fname)
-                    try:
-                        os.remove(fp)
-                        deleted_files.append(fname)
-                    except Exception:
-                        pass
-
         print(json.dumps({
             "success": True,
             "code": code,
             "removedFromNpz": removed,
-            "deletedFiles": deleted_files,
             "remainingTeachers": len(engine.known_teachers)
         }, ensure_ascii=False))
     except Exception as e:

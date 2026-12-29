@@ -10,7 +10,6 @@ import sys
 import os
 import json
 import argparse
-import time
 from typing import Optional
 
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))

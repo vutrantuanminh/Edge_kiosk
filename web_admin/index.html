@@ -38,6 +38,7 @@
     h1 { font-size: 26px; font-weight: 650; letter-spacing: -.6px; }
     .logo-area p, .config-box, .form-group label { color: var(--text-muted); font-size: 13px; }
     .config-box input { width: 220px; max-width: 100%; }
+    .config-box #apiKey { width: 120px; }
     .status-badge { font-weight: 600; color: var(--accent-red); }
     .status-badge.connected { color: var(--accent-green); }
     .tabs { gap: 28px; border-bottom: 1px solid #cbd4cf; margin-bottom: 22px; }
@@ -231,12 +232,13 @@
       </div>
 
       <div class="config-box">
-        <label for="backendUrl">Máy chủ</label>
+        <label for="backendUrl">Backend URL:</label>
         <input type="text" id="backendUrl" value="http://localhost:3002/api">
+        <input type="password" id="apiKey" placeholder="Khóa API" aria-label="Khóa API" autocomplete="off">
         <div id="connStatus" class="status-badge">
           <span id="connText">Đang kiểm tra</span>
         </div>
-        <button class="btn btn-secondary" onclick="checkHealth()">Kiểm tra</button>
+        <button class="btn btn-secondary" onclick="connectAdmin()">Kiểm tra</button>
       </div>
     </header>
 
@@ -958,6 +960,20 @@
       return document.getElementById("backendUrl").value.trim().replace(/\/+$/, "");
     }
 
+    function apiFetch(url, options = {}) {
+      const headers = new Headers(options.headers);
+      const key = document.getElementById("apiKey").value.trim();
+      if (key) headers.set("X-Kiosk-Key", key);
+      return fetch(url, { ...options, headers, redirect: "error" });
+    }
+
+    async function connectAdmin() {
+      if (await checkHealth()) {
+        await loadLectureHallsForSelect();
+        switchTab("teachers");
+      }
+    }
+
     // Hiển thị thông báo Toast
     function showToast(msg, isSuccess = true) {
       const toast = document.getElementById("toast");
@@ -997,7 +1013,7 @@
     let lectureHallsCache = [];
     async function loadLectureHallsForSelect() {
       try {
-        const res = await fetch(`${getApiUrl()}/lecture-halls`);
+        const res = await apiFetch(`${getApiUrl()}/lecture-halls`);
         if (!res.ok) return;
         lectureHallsCache = await res.json();
         lectureHallsCache.sort((a, b) => a.code.localeCompare(b.code));
@@ -1005,24 +1021,24 @@
         const filterSelect = document.getElementById("filterEquipmentHall");
         if (filterSelect) {
           const currentFilter = filterSelect.value;
-          filterSelect.innerHTML = '<option value="">Tất cả Giảng đường</option>' +
-            lectureHallsCache.map(h => `<option value="${h.id}">${escapeHtml(h.name)} (${h.code})</option>`).join('');
+          filterSelect.innerHTML = '<option value="">🏢 Tất cả Giảng Đường</option>' +
+            lectureHallsCache.map(h => `<option value="${h.id}">${escapeHtml(h.name)} (${escapeHtml(h.code)})</option>`).join('');
           if (currentFilter) filterSelect.value = currentFilter;
         }
 
         const enrollHallSelect = document.getElementById("eqEnrollHall");
         if (enrollHallSelect) {
           const currentVal = enrollHallSelect.value;
-          enrollHallSelect.innerHTML = '<option value="">-- Chọn Giảng đường --</option>' +
-            lectureHallsCache.map(h => `<option value="${h.id}">${escapeHtml(h.name)} (${h.code}) - ${escapeHtml(h.location || '')}</option>`).join('');
+          enrollHallSelect.innerHTML = '<option value="">-- Chọn Giảng Đường --</option>' +
+            lectureHallsCache.map(h => `<option value="${h.id}">${escapeHtml(h.name)} (${escapeHtml(h.code)}) - ${escapeHtml(h.location || '')}</option>`).join('');
           if (currentVal) enrollHallSelect.value = currentVal;
         }
 
         const editHallSelect = document.getElementById("editEqHall");
         if (editHallSelect) {
           const currentEditVal = editHallSelect.value;
-          editHallSelect.innerHTML = '<option value="">-- Chọn Giảng đường --</option>' +
-            lectureHallsCache.map(h => `<option value="${h.id}">${escapeHtml(h.name)} (${h.code}) - ${escapeHtml(h.location || '')}</option>`).join('');
+          editHallSelect.innerHTML = '<option value="">-- Chọn Giảng Đường --</option>' +
+            lectureHallsCache.map(h => `<option value="${h.id}">${escapeHtml(h.name)} (${escapeHtml(h.code)}) - ${escapeHtml(h.location || '')}</option>`).join('');
           if (currentEditVal) editHallSelect.value = currentEditVal;
         }
       } catch (err) {
@@ -1041,7 +1057,7 @@
       statusText.textContent = "Đang kết nối...";
 
       try {
-        const res = await fetch(`${getApiUrl()}/health`);
+        const res = await apiFetch(`${getApiUrl()}/teachers`, { method: "GET" });
         if (res.ok) {
           statusBadge.className = "status-badge connected";
           statusText.textContent = "Đã kết nối";
@@ -1051,7 +1067,7 @@
         }
       } catch (err) {
         statusBadge.className = "status-badge";
-        statusText.textContent = "Mất kết nối";
+        statusText.textContent = err.message === "HTTP 401" ? "Kiểm tra khóa API" : "Offline";
         return false;
       }
     }
@@ -1064,13 +1080,13 @@
     async function loadTeachers() {
       const tbody = document.getElementById("teacherTableBody");
       try {
-        const res = await fetch(`${getApiUrl()}/teachers`);
+        const res = await apiFetch(`${getApiUrl()}/teachers`);
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         allTeachersCache = data || [];
         filterTeachers();
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--accent-red);">Không thể kết nối Backend (${err.message}). Hãy kiểm tra Backend đã chạy chưa.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--accent-red);">Không thể kết nối Backend (${escapeHtml(err.message)}). Hãy kiểm tra Backend đã chạy chưa.</td></tr>`;
       }
     }
 
@@ -1121,11 +1137,16 @@
         return `
           <tr>
             <td><span class="code-tag">${escapeHtml(t.employeeCode)}</span></td>
-            <td><strong>${escapeHtml(t.name)}</strong></td>
+            <td><strong>${escapeHtml(t.name)}</strong>${t.status === "inactive" ? " (Đã khóa)" : ""}</td>
             <td><span style="color: var(--accent-blue);">${escapeHtml(t.department || "Chưa phân bổ")}</span></td>
             <td>${t.role === "admin" ? "Quản trị" : "Giảng viên"}</td>
             <td>${borrowStatusHtml}</td>
             <td style="text-align: center;">
+              <button class="btn-sm btn-secondary" data-id="${escapeHtml(t.id)}"
+                data-status="${escapeHtml(t.status)}" data-name="${escapeHtml(t.name)}"
+                onclick="handleToggleTeacherStatus(this.dataset.id, this.dataset.status, this.dataset.name)">
+                ${t.status === "inactive" ? "Mở khóa" : "Khóa"}
+              </button>
               <button class="btn-sm btn-delete"
                 data-id="${escapeHtml(t.id)}"
                 data-name="${escapeHtml(t.name)}"
@@ -1180,13 +1201,13 @@
       if (!confirm(`Bạn có muốn đổi trạng thái giáo viên "${name}" sang [${newStatus}]?`)) return;
 
       try {
-        const res = await fetch(`${getApiUrl()}/teachers/${id}/status`, {
+        const res = await apiFetch(`${getApiUrl()}/teachers/${id}/status`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status: newStatus })
         });
-        if (!res.ok) throw new Error("Lỗi cập nhật trạng thái");
-        showToast(`Đã đổi trạng thái "${name}" sang ${newStatus}`);
+        if (!res.ok) throw new Error((await res.json()).message || "Lỗi cập nhật trạng thái");
+        showToast(`✅ Đã đổi trạng thái "${name}" sang ${newStatus}`);
         loadTeachers();
       } catch (err) {
         showToast(`${err.message}`, false);
@@ -1223,11 +1244,11 @@
 
     function handleDeleteTeacher(id, name, code) {
       openConfirmDeleteModal(
-        "Xác nhận xóa Giảng Viên",
-        `Xác nhận xóa giáo viên "${name}" (${code}) khỏi hệ thống?\n(Dữ liệu khuôn mặt và lịch sử giao dịch liên quan sẽ được dọn sạch).`,
+        "Xác Nhận Xóa Giảng Viên",
+        `Xác nhận xóa giáo viên "${name}" (${code}) khỏi hệ thống?\nNếu đã có lịch sử giao dịch, hệ thống sẽ khóa tài khoản và giữ lại dữ liệu.`,
         async () => {
           try {
-            const res = await fetch(`${getApiUrl()}/teachers/${id}`, {
+            const res = await apiFetch(`${getApiUrl()}/teachers/${id}`, {
               method: "DELETE"
             });
             const result = await res.json();
@@ -1525,7 +1546,7 @@
       };
 
       try {
-        const res = await fetch(`${getApiUrl()}/teachers/enroll-web`, {
+        const res = await apiFetch(`${getApiUrl()}/teachers/enroll-web`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
@@ -1570,14 +1591,14 @@
     async function loadEquipments() {
       const tbody = document.getElementById("equipmentTableBody");
       try {
-        const res = await fetch(`${getApiUrl()}/equipments`);
+        const res = await apiFetch(`${getApiUrl()}/equipments`);
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         allEquipmentsCache = data || [];
         populateEquipmentTypeFilter(allEquipmentsCache);
         filterEquipments();
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--accent-red);">Không thể kết nối Backend (${err.message}). Hãy kiểm tra Backend đã chạy chưa.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--accent-red);">Không thể kết nối Backend (${escapeHtml(err.message)}). Hãy kiểm tra Backend đã chạy chưa.</td></tr>`;
       }
     }
 
@@ -1759,8 +1780,8 @@
       // Nạp danh sách giảng đường vào select modal
       const hallSelect = document.getElementById("eqEnrollHall");
       if (hallSelect && lectureHallsCache.length > 0) {
-        hallSelect.innerHTML = '<option value="">-- Chọn Giảng đường --</option>' +
-          lectureHallsCache.map(h => `<option value="${h.id}">${escapeHtml(h.name)} (${h.code}) - ${escapeHtml(h.location || '')}</option>`).join('');
+        hallSelect.innerHTML = '<option value="">-- Chọn Giảng Đường --</option>' +
+          lectureHallsCache.map(h => `<option value="${h.id}">${escapeHtml(h.name)} (${escapeHtml(h.code)}) - ${escapeHtml(h.location || '')}</option>`).join('');
         // Mặc định chọn giảng đường đầu tiên nếu có
         hallSelect.value = lectureHallsCache[0].id;
       }
@@ -1911,7 +1932,7 @@
       btn.innerHTML = "Đang quét PN532 (I2C)...";
 
       try {
-        const res = await fetch(`${getApiUrl()}/equipments/scan/hardware`);
+        const res = await apiFetch(`${getApiUrl()}/equipments/scan/hardware`);
         const data = await res.json();
         if (data && data.success && data.epc) {
           showToast(`${data.message}`);
@@ -1938,7 +1959,7 @@
 
       try {
         // Kiểm tra xem thẻ đã tồn tại trong DB chưa
-        const res = await fetch(`${getApiUrl()}/equipments/epc/${encodeURIComponent(epc)}`);
+        const res = await apiFetch(`${getApiUrl()}/equipments/epc/${encodeURIComponent(epc)}`);
         if (res.ok) {
           // Thẻ ĐÃ ĐƯỢC ĐĂNG KÝ cho thiết bị khác!
           const existing = await res.json();
@@ -2027,7 +2048,7 @@
       }
 
       try {
-        const res = await fetch(`${getApiUrl()}/equipments`, {
+        const res = await apiFetch(`${getApiUrl()}/equipments`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
@@ -2146,7 +2167,7 @@
       }
 
       try {
-        const res = await fetch(`${getApiUrl()}/equipments/${id}`, {
+        const res = await apiFetch(`${getApiUrl()}/equipments/${id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
@@ -2172,11 +2193,11 @@
         `Xác nhận xóa thiết bị "${name}" [${epc}] khỏi cơ sở dữ liệu?`,
         async () => {
           try {
-            const res = await fetch(`${getApiUrl()}/equipments/${id}`, {
+            const res = await apiFetch(`${getApiUrl()}/equipments/${id}`, {
               method: "DELETE"
             });
-            if (!res.ok) throw new Error("Lỗi khi xóa thiết bị khỏi hệ thống");
-            showToast(`Đã xóa thiết bị: ${name}`);
+            if (!res.ok) throw new Error((await res.json()).message || "Lỗi khi xóa thiết bị khỏi hệ thống");
+            showToast(`🗑️ Đã xóa thiết bị: ${name}`);
             loadEquipments();
           } catch (err) {
             showToast(`${err.message}`, false);
@@ -2217,13 +2238,13 @@
     async function loadTransactions() {
       const tbody = document.getElementById("transactionTableBody");
       try {
-        const res = await fetch(`${getApiUrl()}/transactions`);
+        const res = await apiFetch(`${getApiUrl()}/transactions`);
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         allTransactionsCache = data || [];
         filterTransactions();
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--accent-red);">Không thể tải dữ liệu giao dịch (${err.message}).</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--accent-red);">Không thể tải dữ liệu giao dịch (${escapeHtml(err.message)}).</td></tr>`;
       }
     }
 
@@ -2254,7 +2275,7 @@
             statusClass = "pill-borrowed";
             statusText = "Đang mượn";
           }
-          actionBtn = `<button class="btn-sm btn-delete" onclick="handleCancelTransaction('${tx.id}', '${escapeHtml(teacherName)}')">Hủy phiếu</button>`;
+          actionBtn = `<button class="btn-sm btn-delete" data-id="${escapeHtml(tx.id)}" data-name="${escapeHtml(teacherName)}" onclick="handleCancelTransaction(this.dataset.id, this.dataset.name)">❌ Hủy Phiếu</button>`;
         } else if (tx.status === "completed") {
           statusClass = "pill-available";
           statusText = "Hoàn tất";
@@ -2348,7 +2369,7 @@
       if (!confirm(`Xác nhận HỦY phiếu mượn này của giáo viên "${teacherName}"?\n(Toàn bộ thiết bị trong phiếu sẽ lập tức được hoàn về trạng thái SẴN SÀNG trong Database).`)) return;
 
       try {
-        const res = await fetch(`${getApiUrl()}/transactions/${id}/cancel`, {
+        const res = await apiFetch(`${getApiUrl()}/transactions/${id}/cancel`, {
           method: "DELETE"
         });
         if (!res.ok) {
@@ -2389,7 +2410,8 @@
     let allIncidentsCache = [];
 
     function csvCell(val) {
-      const s = val === null || val === undefined ? "" : String(val);
+      const raw = val === null || val === undefined ? "" : String(val);
+      const s = /^\s*[=+@-]/.test(raw) ? "'" + raw : raw;
       return `"${s.replace(/"/g, '""')}"`;
     }
 
@@ -2465,7 +2487,7 @@
     async function loadIncidents() {
       const tbody = document.getElementById("incidentTableBody");
       try {
-        const res = await fetch(`${getApiUrl()}/equipments/incidents`);
+        const res = await apiFetch(`${getApiUrl()}/equipments/incidents`);
         if (!res.ok) throw new Error("HTTP " + res.status);
         allIncidentsCache = await res.json();
         filterIncidents();
@@ -2608,7 +2630,7 @@
     async function resolveIncidentFromWeb(equipmentId, eqName) {
       if (!confirm(`Đánh dấu thiết bị "${eqName}" đã sửa / sẵn sàng sử dụng lại?`)) return;
       try {
-        const res = await fetch(`${getApiUrl()}/equipments/${equipmentId}`, {
+        const res = await apiFetch(`${getApiUrl()}/equipments/${equipmentId}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status: "available", reportedBy: null, reportedAt: null, reportReason: null }),

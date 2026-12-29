@@ -1,3 +1,4 @@
+import { isUUID } from 'class-validator';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
@@ -17,14 +18,13 @@ export class TransactionsService {
   constructor(
     @InjectRepository(Transaction)
     private readonly txRepo: Repository<Transaction>,
-    @InjectRepository(TransactionItem)
-    private readonly itemRepo: Repository<TransactionItem>,
     private readonly dataSource: DataSource,
   ) {}
 
-  findAll(): Promise<Transaction[]> {
+  findAll(limit?: number): Promise<Transaction[]> {
     return this.txRepo.find({
       relations: { teacher: true, lectureHall: true, items: { equipment: true } },
+      take: limit,
       order: { createdAt: 'DESC' },
     });
   }
@@ -55,8 +55,7 @@ export class TransactionsService {
 
   /** Lấy transaction ACTIVE của giáo viên (dùng index teacher_id + status) */
   async findActiveByTeacher(teacherId: string): Promise<Transaction | null> {
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!uuidRegex.test(teacherId)) return null;
+    if (!isUUID(teacherId)) return null;
     return this.txRepo.findOne({
       where: { teacherId, status: TransactionStatus.ACTIVE },
       relations: { lectureHall: true, items: { equipment: true } },
@@ -78,8 +77,7 @@ export class TransactionsService {
     clientTxId?: string,
     occurredAt?: string,
   ): Promise<Transaction> {
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!uuidRegex.test(teacherId)) {
+    if (!isUUID(teacherId)) {
       throw new BadRequestException(`Mã định danh giáo viên không hợp lệ (${teacherId}). Vui lòng đồng bộ lại.`);
     }
     if (equipmentIds.length === 0) throw new BadRequestException('Equipment list cannot be empty');
@@ -91,6 +89,7 @@ export class TransactionsService {
         relations: { items: { equipment: true }, lectureHall: true },
       });
       if (existingByClientTx) {
+        if (existingByClientTx.teacherId !== teacherId) throw new BadRequestException('Mã giao dịch đã được sử dụng.');
         return existingByClientTx;
       }
     }
@@ -102,9 +101,19 @@ export class TransactionsService {
         // 0. Xác thực giáo viên tồn tại và đang hoạt động
         const teacher = await manager.getRepository(Teacher).findOne({
           where: { id: teacherId, status: TeacherStatus.ACTIVE },
+          lock: { mode: 'pessimistic_write' },
         });
         if (!teacher) {
           throw new BadRequestException('Giáo viên không tồn tại trong hệ thống hoặc tài khoản đã bị khóa/xóa.');
+        }
+
+        // Kiểm tra lại sau khi chờ khóa giáo viên để xử lý yêu cầu gửi lại đồng thời.
+        if (normalizedClientTxId) {
+          const replay = await manager.getRepository(Transaction).findOne({
+            where: { clientTxId: normalizedClientTxId, teacherId },
+            relations: { items: { equipment: true }, lectureHall: true },
+          });
+          if (replay) return replay;
         }
 
         // Kiểm tra không có active transaction đang tồn tại
@@ -115,7 +124,7 @@ export class TransactionsService {
 
         // Lock và validate từng thiết bị
         const equipments: Equipment[] = [];
-        for (const eqId of equipmentIds) {
+        for (const eqId of [...equipmentIds].sort()) {
           const equipment = await manager
             .getRepository(Equipment)
             .createQueryBuilder('e')
@@ -147,7 +156,7 @@ export class TransactionsService {
 
         // Kiểm tra thiết bị có cùng giảng đường không
         for (const eq of equipments) {
-          if (eq.lectureHallId && targetHallId && eq.lectureHallId !== targetHallId) {
+          if (eq.lectureHallId !== targetHallId) {
             throw new BadRequestException(`Thiết bị "${eq.name}" (${eq.epc}) không thuộc giảng đường của giao dịch này.`);
           }
         }
@@ -185,7 +194,7 @@ export class TransactionsService {
           where: { clientTxId: normalizedClientTxId },
           relations: { items: { equipment: true }, lectureHall: true },
         });
-        if (existingByClientTx) return existingByClientTx;
+        if (existingByClientTx?.teacherId === teacherId) return existingByClientTx;
       }
       throw err;
     }
@@ -204,9 +213,9 @@ export class TransactionsService {
     occurredAt?: string,
     incidents?: ReturnIncidentDto[],
     lectureHallId?: string,
+    borrowRef?: string,
   ): Promise<Transaction> {
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!uuidRegex.test(teacherId)) {
+    if (!isUUID(teacherId)) {
       throw new BadRequestException(`Mã định danh giáo viên không hợp lệ (${teacherId}).`);
     }
 
@@ -217,6 +226,7 @@ export class TransactionsService {
         relations: { items: { equipment: true }, lectureHall: true },
       });
       if (existingByReturnClientTx) {
+        if (existingByReturnClientTx.teacherId !== teacherId) throw new BadRequestException('Mã giao dịch đã được sử dụng.');
         return existingByReturnClientTx;
       }
     }
@@ -224,22 +234,38 @@ export class TransactionsService {
     const eventDate = this.parseOccurredAt(occurredAt);
     const eventTime = eventDate ?? new Date();
 
-    const normalizedScannedEpcs = (scannedEpcList || [])
+    const scannedSet = new Set(scannedEpcList
       .map((epc) => epc.trim().toUpperCase())
-      .filter(Boolean);
-    const scannedSet = new Set(normalizedScannedEpcs);
+      .filter(Boolean));
 
     const incidentMap = new Map<string, ReturnIncidentDto>();
     for (const inc of incidents || []) {
       const normEpc = inc?.epc?.trim().toUpperCase();
-      if (normEpc) {
-        incidentMap.set(normEpc, { ...inc, epc: normEpc });
+      if (!normEpc || scannedSet.has(normEpc) || incidentMap.has(normEpc)) {
+        throw new BadRequestException('Mỗi thiết bị chỉ được chọn một trạng thái khi trả.');
       }
+      incidentMap.set(normEpc, inc);
     }
 
     return this.dataSource.transaction(async (manager) => {
-      const tx = await manager.getRepository(Transaction).findOne({
+      const repo = manager.getRepository(Transaction);
+      const active = await repo.findOne({
         where: { teacherId, status: TransactionStatus.ACTIVE },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (normalizedClientTxId) {
+        const replay = await repo.findOne({
+          where: { returnClientTxId: normalizedClientTxId, teacherId },
+          relations: { items: { equipment: true }, lectureHall: true },
+        });
+        if (replay) return replay;
+      }
+      if (!active) throw new NotFoundException('No active borrow transaction found for this teacher');
+      if (borrowRef && borrowRef !== active.id && borrowRef !== active.clientTxId) {
+        throw new BadRequestException('Phiếu mượn đã thay đổi. Vui lòng kiểm tra lại trước khi trả.');
+      }
+      const tx = await repo.findOne({
+        where: { id: active.id },
         relations: { teacher: true, items: { equipment: true }, lectureHall: true },
       });
       if (!tx) throw new NotFoundException('No active borrow transaction found for this teacher');
@@ -267,10 +293,19 @@ export class TransactionsService {
         tx.items.map((item) => [(item.equipment.epc || '').trim().toUpperCase(), item]),
       );
 
+      for (const epc of incidentMap.keys()) {
+        if (!borrowedEpcMap.has(epc)) {
+          throw new BadRequestException('Thiết bị báo sự cố không thuộc phiếu mượn.');
+        }
+      }
+      if (!incidentMap.size && ![...scannedSet].some(epc => borrowedEpcMap.has(epc))) {
+        throw new BadRequestException('Cần trả hoặc báo sự cố ít nhất một thiết bị thuộc phiếu mượn.');
+      }
+
       // Cập nhật từng item và thiết bị tương ứng nguyên tử trong cùng transaction
       for (const item of tx.items) {
         const epc = (item.equipment.epc || '').trim().toUpperCase();
-        const equipment = await manager.getRepository(Equipment).findOneBy({ id: item.equipmentId });
+        const equipment = item.equipment;
 
         if (scannedSet.has(epc)) {
           // Trả đúng
@@ -344,7 +379,7 @@ export class TransactionsService {
       }
 
       // Ghi nhận thiết bị quét nhầm (không thuộc transaction này)
-      for (const epc of normalizedScannedEpcs) {
+      for (const epc of scannedSet) {
         if (!borrowedEpcMap.has(epc)) {
           const wrongEquipment = await manager.getRepository(Equipment).findOneBy({ epc });
           if (wrongEquipment) {
@@ -374,7 +409,10 @@ export class TransactionsService {
 
   async cancel(id: string): Promise<Transaction> {
     return this.dataSource.transaction(async (manager) => {
-      const tx = await manager.getRepository(Transaction).findOne({
+      const repo = manager.getRepository(Transaction);
+      const locked = await repo.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+      if (!locked) throw new NotFoundException(`Transaction ${id} not found`);
+      const tx = await repo.findOne({
         where: { id },
         relations: { items: { equipment: true }, lectureHall: true },
       });
@@ -386,7 +424,7 @@ export class TransactionsService {
       // Hoàn trạng thái thiết bị về AVAILABLE
       for (const item of tx.items) {
         if (item.itemStatus === ItemStatus.BORROWED) {
-          const equipment = await manager.getRepository(Equipment).findOneBy({ id: item.equipmentId });
+          const equipment = item.equipment;
           if (equipment) {
             equipment.status = EquipmentStatus.AVAILABLE;
             await manager.save(equipment);

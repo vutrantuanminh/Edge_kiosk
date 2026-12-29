@@ -144,9 +144,12 @@ class RFIDService:
                         continue
                     # Parsing: "🎉 [C-CORE] ĐÃ PHÁT HIỆN THẺ! UID: [4A:2B:1C:89]"
                     if "UID: [" in line:
-                        start = line.find("UID: [") + 6
+                        start = line.find("UID: [")
+                        if start == -1:
+                            continue
+                        start += len("UID: [")
                         end = line.find("]", start)
-                        if start != -1 and end != -1:
+                        if end != -1:
                             uid = line[start:end].strip()
                             print(f"📡 [RFID Service] Đã bắt được thẻ UID: [{uid}]")
                             self.trigger_tag(uid)

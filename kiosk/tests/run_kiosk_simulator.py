@@ -19,9 +19,9 @@ if KIOSK_ROOT not in sys.path:
 
 from PyQt5.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-    QPushButton, QGroupBox, QFrame
+    QPushButton, QGroupBox
 )
-from PyQt5.QtCore import Qt, QTimer
+from PyQt5.QtCore import QTimer
 from PyQt5.QtGui import QFont
 
 from core.api_client import BackendAPIError, NetworkConnectionError
@@ -48,6 +48,7 @@ class SimulatorBackend:
                 {
                     "id": "mgr-cb001",
                     "managerCode": "CB001",
+                    "status": "active",
                     "fullName": "Quản Lý Tòa D9",
                     "rfidCardEpc": "EPC-MGR-001",
                     "lectureHallId": "hall-d9",
@@ -222,10 +223,10 @@ class SimulatorBackend:
             tx = self.active_txs.get(teacher_id)
             return dict(tx) if tx else None
 
-    def get_transactions(self) -> List[Dict[str, Any]]:
+    def get_transactions(self, limit=None) -> List[Dict[str, Any]]:
         self._ensure_online()
         with self._lock:
-            return list(reversed(self.history_txs))
+            return list(reversed(self.history_txs))[:limit]
 
     def borrow_equipments(
         self,
@@ -272,22 +273,41 @@ class SimulatorBackend:
         scanned_epc_list: List[str],
         client_tx_id: Optional[str] = None,
         occurred_at: Optional[str] = None,
+        incidents=None,
+        lecture_hall_id=None,
+        borrow_ref=None,
     ) -> Dict[str, Any]:
         self._ensure_online()
         with self._lock:
             if client_tx_id and client_tx_id in self.committed_cids:
                 return self.committed_cids[client_tx_id]
-            tx = self.active_txs.pop(teacher_id, None)
+            tx = self.active_txs.get(teacher_id)
             if not tx:
                 raise BackendAPIError("Không tìm thấy phiên mượn đang hoạt động.", 404)
             scanned_set = {e.strip().upper() for e in scanned_epc_list if e.strip()}
+            if lecture_hall_id and tx.get("lectureHallId") != lecture_hall_id:
+                raise BackendAPIError("Sai giảng đường.", 400)
+            if borrow_ref and borrow_ref not in (tx.get("id"), tx.get("clientTxId")):
+                raise BackendAPIError("Phiếu mượn đã thay đổi.", 400)
+            reports = {inc["epc"].strip().upper(): inc for inc in incidents or []}
+            expected = {it["equipment"]["epc"].upper() for it in tx["items"]}
+            if (scanned_set.intersection(reports) or not reports.keys() <= expected or
+                    not expected.intersection(scanned_set | reports.keys())):
+                raise BackendAPIError("Kiểm tra lại thiết bị trả.", 400)
+            self.active_txs.pop(teacher_id)
             for it in tx["items"]:
                 epc = it["equipment"]["epc"].upper()
                 if epc in scanned_set:
                     it["itemStatus"] = "returned"
-                    self.equipments[it["equipmentId"]]["status"] = "available"
+                    status = "available"
+                elif epc in reports:
+                    status = reports[epc]["status"]
+                    it["itemStatus"] = status
                 else:
                     it["itemStatus"] = "missing"
+                    status = "lost"
+                self.equipments[it["equipmentId"]]["status"] = status
+                it["equipment"]["status"] = status
             tx["status"] = "completed"
             tx["returnClientTxId"] = client_tx_id
             tx["completedAt"] = occurred_at or utc_now_iso()
@@ -353,6 +373,7 @@ class SimulatorBackend:
             return self.return_equipments(
                 payload["teacherId"], payload["scannedEpcList"],
                 payload.get("clientTxId"), payload.get("occurredAt"),
+                payload.get("incidents"), payload.get("lectureHallId"), payload.get("borrowRef"),
             )
         if method == "POST" and endpoint == "/equipments":
             return self.create_equipment(
@@ -508,7 +529,7 @@ def main():
         dm = KioskDataManager(api_client=backend, store=store, hall_code="D9", auto_start_worker=False)
         dm.refresh_caches_from_server(force=True)
 
-        kiosk = KioskUI(api_client=backend, offline_store=store, data_manager=dm)
+        kiosk = KioskUI(api_client=backend, offline_store=store, data_manager=dm, simulation_dir=tmp_dir)
         kiosk.move(20, 40)
         kiosk.show()
 

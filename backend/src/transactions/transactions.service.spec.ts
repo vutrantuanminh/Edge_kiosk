@@ -9,7 +9,6 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 describe('TransactionsService (Offline Sync & Idempotency)', () => {
   let service: TransactionsService;
   let mockTxRepo: any;
-  let mockItemRepo: any;
   let mockDataSource: any;
 
   const teacherId = '11111111-1111-4111-8111-111111111111';
@@ -21,12 +20,11 @@ describe('TransactionsService (Offline Sync & Idempotency)', () => {
       find: vi.fn(),
       findOne: vi.fn(),
     };
-    mockItemRepo = {};
     mockDataSource = {
       transaction: vi.fn(),
     };
 
-    service = new TransactionsService(mockTxRepo, mockItemRepo, mockDataSource);
+    service = new TransactionsService(mockTxRepo, mockDataSource);
   });
 
   it('findAllActive returns only ACTIVE transactions', async () => {
@@ -44,6 +42,7 @@ describe('TransactionsService (Offline Sync & Idempotency)', () => {
 
   it('createBorrow replays existing transaction when clientTxId matches (idempotency)', async () => {
     const existingTx = {
+      teacherId,
       id: 'tx-existing',
       clientTxId: 'kiosk-tx-001',
       status: TransactionStatus.ACTIVE,
@@ -79,6 +78,7 @@ describe('TransactionsService (Offline Sync & Idempotency)', () => {
     const txRepoInManager = {
       findOne: vi
         .fn()
+        .mockResolvedValueOnce(null)
         .mockResolvedValueOnce(null)
         .mockImplementation(async () => ({
           id: 'saved-tx-uuid',
@@ -146,6 +146,7 @@ describe('TransactionsService (Offline Sync & Idempotency)', () => {
 
   it('processReturn replays completed transaction when returnClientTxId matches', async () => {
     const completedTx = {
+      teacherId,
       id: 'tx-done',
       returnClientTxId: 'ret-001',
       status: TransactionStatus.COMPLETED,
@@ -191,7 +192,7 @@ describe('TransactionsService (Offline Sync & Idempotency)', () => {
         getRepository: vi.fn((entity: any) => {
           if (entity.name === 'Transaction') {
             return {
-              findOne: vi.fn().mockResolvedValue(activeTx),
+              findOne: vi.fn().mockResolvedValueOnce(activeTx).mockResolvedValueOnce(null).mockResolvedValue(activeTx),
             };
           }
           if (entity.name === 'Equipment') {
@@ -281,7 +282,7 @@ describe('TransactionsService (Offline Sync & Idempotency)', () => {
         }),
         getRepository: vi.fn((entity: any) => {
           if (entity.name === 'Transaction') {
-            return { findOne: vi.fn().mockResolvedValue(activeTx) };
+            return { findOne: vi.fn().mockResolvedValueOnce(activeTx).mockResolvedValueOnce(null).mockResolvedValue(activeTx) };
           }
           if (entity.name === 'Equipment') {
             return { findOneBy: vi.fn(async ({ id }: { id: string }) => eqMap[id] ?? null) };
@@ -349,7 +350,7 @@ describe('TransactionsService (Offline Sync & Idempotency)', () => {
     };
     mockDataSource.transaction.mockImplementation(async (cb: any) => {
       const manager = {
-        getRepository: vi.fn(() => ({ findOne: vi.fn().mockResolvedValue(activeTx) })),
+        getRepository: vi.fn(() => ({ findOne: vi.fn().mockResolvedValueOnce(activeTx).mockResolvedValueOnce(null).mockResolvedValue(activeTx) })),
       };
       return cb(manager);
     });

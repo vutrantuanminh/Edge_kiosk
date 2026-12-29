@@ -23,27 +23,18 @@ describe('EquipmentsService', () => {
     createdByManager: null,
     createdAt: new Date(),
     updatedAt: new Date(),
+    room: null,
+    reportedBy: null,
+    reportedAt: null,
+    reportReason: null,
+    incidents: [],
     transactionItems: [],
   };
 
   let currentEquipment: Equipment;
 
   beforeEach(() => {
-    currentEquipment = {
-      id: '11111111-2222-3333-4444-555555555555',
-      epc: 'EPC-TEST-001',
-      name: 'Microphone Shure',
-      type: 'Microphone',
-      status: EquipmentStatus.AVAILABLE,
-      notes: 'Phong 101',
-      lectureHallId: 'hall-gda-uuid',
-      lectureHall: null as any,
-      createdByManagerId: null,
-      createdByManager: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      transactionItems: [],
-    };
+    currentEquipment = { ...mockEquipment };
 
     mockEquipmentRepo = {
       find: vi.fn(),
@@ -67,6 +58,8 @@ describe('EquipmentsService', () => {
           getRepository: vi.fn((entity) => {
             if (entity.name === 'Equipment') {
               return {
+                ...mockEquipmentRepo,
+                findOne: vi.fn().mockResolvedValue(currentEquipment),
                 delete: vi.fn().mockResolvedValue({ affected: 1 }),
                 save: vi.fn((e) => Promise.resolve(e)),
                 createQueryBuilder: vi.fn().mockReturnValue({
@@ -77,7 +70,8 @@ describe('EquipmentsService', () => {
               };
             }
             return {
-              delete: vi.fn().mockResolvedValue({ affected: 0 }),
+              ...mockIncidentRepo,
+              countBy: vi.fn().mockResolvedValue(0),
             };
           }),
         };
@@ -263,7 +257,6 @@ describe('EquipmentsService', () => {
 
     it('should throw ConflictException if new epc is taken', async () => {
       mockEquipmentRepo.findOneBy
-        .mockResolvedValueOnce(currentEquipment) // First call: findById
         .mockResolvedValueOnce({ id: 'other-id', epc: 'TAKEN-EPC' }); // Second call: check if epc exists
 
       await expect(
@@ -273,7 +266,7 @@ describe('EquipmentsService', () => {
   });
 
   describe('remove', () => {
-    it('should remove equipment and its items in transaction', async () => {
+    it('should remove equipment without history in transaction', async () => {
       mockEquipmentRepo.findOneBy.mockResolvedValue(mockEquipment);
       await expect(service.remove(mockEquipment.id)).resolves.not.toThrow();
       expect(mockDataSource.transaction).toHaveBeenCalled();

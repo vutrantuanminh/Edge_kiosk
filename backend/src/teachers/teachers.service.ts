@@ -112,7 +112,7 @@ export class TeachersService {
    * Thêm mới giáo viên vào cơ sở dữ liệu
    */
   async create(dto: CreateTeacherDto): Promise<Teacher> {
-    const code = dto.employeeCode.trim();
+    const code = dto.employeeCode.trim().toUpperCase();
 
     // Kiểm tra trùng mã nhân viên
     const exists = await this.teacherRepo
@@ -141,7 +141,7 @@ export class TeachersService {
 
     // Kiểm tra nếu đổi mã nhân viên thì không được trùng với giáo viên khác
     if (dto.employeeCode) {
-      const newCode = dto.employeeCode.trim();
+      const newCode = dto.employeeCode.trim().toUpperCase();
       if (newCode.toLowerCase() !== teacher.employeeCode.toLowerCase()) {
         const duplicate = await this.teacherRepo
           .createQueryBuilder('teacher')
@@ -172,6 +172,7 @@ export class TeachersService {
       teacher.role = dto.role;
     }
 
+    if (dto.status === TeacherStatus.INACTIVE) await this.checkCanDeactivate(id);
     if (dto.status !== undefined) {
       teacher.status = dto.status;
     }
@@ -199,9 +200,18 @@ export class TeachersService {
    */
   async setStatus(id: string, status: TeacherStatus): Promise<Teacher> {
     const teacher = await this.findById(id);
+    if (status === TeacherStatus.INACTIVE) await this.checkCanDeactivate(id);
     teacher.status = status;
     teacher.updatedAt = new Date();
     return this.teacherRepo.save(teacher);
+  }
+
+  private async checkCanDeactivate(id: string): Promise<void> {
+    if (await this.transactionRepo.count({
+      where: { teacherId: id, status: TransactionStatus.ACTIVE },
+    })) {
+      throw new BadRequestException('Cần hoàn trả hoặc hủy phiếu mượn trước khi khóa tài khoản.');
+    }
   }
 
   /**
@@ -219,19 +229,22 @@ export class TeachersService {
       );
     }
 
-    // Xóa các giao dịch liên quan nếu có để đảm bảo toàn vẹn dữ liệu
-    const transactions = await this.transactionRepo.find({ where: { teacherId: id } });
-    if (transactions.length > 0) {
-      await this.transactionRepo.remove(transactions);
+    if (await this.transactionRepo.count({ where: { teacherId: id } })) {
+      const inactive = await this.setStatus(id, TeacherStatus.INACTIVE);
+      return {
+        success: true,
+        action: 'deactivated',
+        message: 'Đã khóa tài khoản và giữ lại lịch sử giao dịch.',
+        teacher: inactive,
+      };
     }
 
     const employeeCode = teacher.employeeCode;
-    const embeddingPath = teacher.embeddingPath;
 
     await this.teacherRepo.remove(teacher);
 
     // Dọn sạch file vector khuôn mặt và cập nhật cache FaceEngine
-    await this.cleanupTeacherFiles(employeeCode, embeddingPath);
+    await this.cleanupTeacherFiles(employeeCode);
 
     return {
       success: true,
@@ -244,19 +257,10 @@ export class TeachersService {
   /**
    * Dọn dẹp file vector và ảnh khuôn mặt khi giáo viên bị xóa
    */
-  private async cleanupTeacherFiles(employeeCode: string, embeddingPath?: string | null): Promise<void> {
+  private async cleanupTeacherFiles(employeeCode: string): Promise<void> {
     const code = employeeCode.trim().toUpperCase();
 
-    // 1. Xóa file theo embeddingPath trực tiếp
-    if (embeddingPath && fs.existsSync(embeddingPath)) {
-      try {
-        fs.unlinkSync(embeddingPath);
-      } catch (err: any) {
-        this.logger.warn(`Không thể xóa file ${embeddingPath}: ${err.message}`);
-      }
-    }
-
-    // 2. Gọi script gỡ bỏ vector khỏi teachers_db.npz và dọn các file .npy, .jpg
+    // Gọi script gỡ bỏ vector khỏi teachers_db.npz và dọn các file .npy, .jpg
     try {
       const pythonBin = this.getPythonBin();
       const scriptCandidates = [
@@ -354,6 +358,9 @@ export class TeachersService {
   async enrollWeb(dto: EnrollTeacherWebDto): Promise<Teacher> {
     const code = dto.employeeCode.trim().toUpperCase();
     const name = dto.name.trim();
+    if (!/^[A-Z0-9][A-Z0-9_-]*$/.test(code) || !name || /[\\/\0]/.test(name)) {
+      throw new BadRequestException('Mã hoặc tên giảng viên chứa ký tự không hợp lệ.');
+    }
 
     // 1. Kiểm tra trùng mã giáo viên trong DB trước
     const exists = await this.teacherRepo
@@ -379,11 +386,10 @@ export class TeachersService {
       os.tmpdir(),
       `enroll_${code}_${Date.now()}_${Math.random().toString(36).substring(7)}.jpg`,
     );
-    await fs.promises.writeFile(tempFilePath, buffer);
-
     const pythonBin = this.getPythonBin();
     const scriptPath = this.getEnrollScriptPath();
     const teacherId = crypto.randomUUID();
+    await fs.promises.writeFile(tempFilePath, buffer, { mode: 0o600, flag: "wx" });
 
     try {
       const { stdout, stderr } = await execFileAsync(
@@ -450,8 +456,10 @@ export class TeachersService {
     if (!teacher.embeddingPath) {
       throw new NotFoundException('Giáo viên này chưa có dữ liệu khuôn mặt.');
     }
-    const photoPath = teacher.embeddingPath.replace(/\.npy$/, '.jpg');
-    if (!fs.existsSync(photoPath)) {
+    const photoPath = path.resolve(teacher.embeddingPath.replace(/\.npy$/, '.jpg'));
+    const directory = path.dirname(this.getFaceDbPath());
+    if (path.dirname(photoPath) !== directory || !photoPath.endsWith('.jpg') ||
+        !fs.existsSync(photoPath) || !fs.lstatSync(photoPath).isFile()) {
       throw new NotFoundException('Không tìm thấy file ảnh chân dung trên máy chủ.');
     }
     return photoPath;

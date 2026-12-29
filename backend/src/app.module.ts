@@ -19,7 +19,6 @@ import { TeachersModule } from './teachers/teachers.module.js';
 import { EquipmentsModule } from './equipments/equipments.module.js';
 import { TransactionsModule } from './transactions/transactions.module.js';
 import { AppController } from './app.controller.js';
-import { AppService } from './app.service.js';
 
 @Module({
   imports: [
@@ -75,6 +74,5 @@ import { AppService } from './app.service.js';
     TransactionsModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
 })
 export class AppModule {}

@@ -8,6 +8,14 @@ set -o pipefail
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
 DIR="$( cd "$SCRIPT_DIR/.." && pwd )"
+curl() {
+    if [[ -n "${KIOSK_API_KEY:-}" ]]; then
+        command curl -H "X-Kiosk-Key: $KIOSK_API_KEY" "$@"
+    else
+        command curl "$@"
+    fi
+}
+
 BACKEND_URL="${API_URL:-${KIOSK_BACKEND_URL:-http://localhost:3002/api}}"
 
 # Tim moi truong Python
@@ -133,7 +141,7 @@ search_equipments() {
 
     echo "[*] Dang tim kiem thiet bi voi tu khoa: '$keyword'..."
     local encoded_kw
-    encoded_kw=$(python3 -c "import urllib.parse; print(urllib.parse.quote('''$keyword'''))")
+    encoded_kw=$(python3 -c "import urllib.parse, sys; print(urllib.parse.quote(sys.argv[1]))" "$keyword")
 
     local res
     res=$(curl -s -w "\n%{http_code}" "$BACKEND_URL/equipments?search=$encoded_kw")

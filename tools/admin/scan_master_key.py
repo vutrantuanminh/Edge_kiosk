@@ -68,6 +68,8 @@ API_URL = os.environ.get(
 def api_request(endpoint, method="GET", data=None):
     url = f"{API_URL}/{endpoint.lstrip('/')}"
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    if os.environ.get("KIOSK_API_KEY"):
+        headers["X-Kiosk-Key"] = os.environ["KIOSK_API_KEY"]
     body = json.dumps(data).encode("utf-8") if data is not None else None
 
     req = urllib.request.Request(url, data=body, headers=headers, method=method)

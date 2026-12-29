@@ -44,6 +44,11 @@ export class ReturnDto {
   @IsOptional()
   @IsString()
   @MaxLength(64)
+  borrowRef?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
   clientTxId?: string;
 
   @IsOptional()

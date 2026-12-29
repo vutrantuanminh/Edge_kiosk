@@ -81,7 +81,7 @@ class KioskAPIClient:
             if isinstance(error_msg, list):
                 error_msg = "; ".join(error_msg)
             logger.error(f"[API Error] HTTP {response.status_code}: {error_msg}")
-            if response.status_code in (502, 503, 504):
+            if response.status_code >= 500 or response.status_code in (408, 429):
                 raise NetworkConnectionError(
                     error_msg or f"HTTP {response.status_code}",
                     response.status_code,
@@ -97,7 +97,7 @@ class KioskAPIClient:
     def check_health(self) -> bool:
         """Kiểm tra kết nối tới Backend (connect 1.0s, read 1.5s)."""
         try:
-            res = self.session.get(f"{self.base_url}/equipments", timeout=(1.0, 1.5))
+            res = self.session.get(f"{self.base_url}/health", timeout=(1.0, 1.5))
             return res.ok
         except Exception:
             return False
@@ -530,6 +530,7 @@ class KioskAPIClient:
         occurred_at: Optional[str] = None,
         incidents: Optional[List[Dict[str, Any]]] = None,
         lecture_hall_id: Optional[str] = None,
+        borrow_ref: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Gửi yêu cầu trả thiết bị lên Backend.
@@ -547,6 +548,8 @@ class KioskAPIClient:
             payload["clientTxId"] = client_tx_id
         if occurred_at:
             payload["occurredAt"] = occurred_at
+        if borrow_ref:
+            payload["borrowRef"] = borrow_ref
         if incidents:
             payload["incidents"] = incidents
         if lecture_hall_id:
@@ -559,10 +562,10 @@ class KioskAPIClient:
             logger.error(f"Failed to submit return transaction: {e}")
             raise NetworkConnectionError(f"Không thể hoàn tất trả thiết bị: {e}")
 
-    def get_transactions(self) -> List[Dict[str, Any]]:
+    def get_transactions(self, limit: Optional[int] = None) -> List[Dict[str, Any]]:
         """Lấy toàn bộ lịch sử giao dịch mượn trả từ Backend."""
         try:
-            res = self.session.get(f"{self.base_url}/transactions", timeout=self.timeout)
+            res = self.session.get(f"{self.base_url}/transactions", params={"limit": limit}, timeout=self.timeout)
             return self._handle_response(res) or []
         except requests.RequestException as e:
             logger.error(f"Failed to fetch transactions: {e}")

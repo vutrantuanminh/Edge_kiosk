@@ -41,7 +41,7 @@ from core.config import (
     USE_CSI_CAMERA, get_jetson_csi_pipeline, IS_JETSON
 )
 from core.api_client import KioskAPIClient, BackendAPIError
-from core.offline_store import OfflineStore, OfflineBusinessError, utc_now_iso
+from core.offline_store import OfflineStore, OfflineBusinessError
 from core.data_manager import KioskDataManager
 from ai.face_engine import FaceEngine
 from iot.rfid_service import RFIDService
@@ -383,6 +383,7 @@ class KioskUI(QMainWindow):
         api_client: Optional[KioskAPIClient] = None,
         offline_store: Optional[OfflineStore] = None,
         data_manager: Optional[KioskDataManager] = None,
+        simulation_dir: Optional[str] = None,
     ):
         super().__init__()
         self.setWindowTitle("Kiosk Muon Tra Thiet Bi")
@@ -412,7 +413,10 @@ class KioskUI(QMainWindow):
         self.sync_bridge.tx_finished.connect(self._on_tx_finished)
         self.data_manager.add_status_listener(lambda snap: self.sync_bridge.status_changed.emit(snap))
 
-        self.face_engine = FaceEngine(api_client=self.api_client)
+        self.simulation = simulation_dir is not None
+        self.demo_keys = self.simulation or os.environ.get("KIOSK_DEMO_KEYS") == "1"
+        self.face_engine = (FaceEngine(api_client=self.api_client, data_dir=simulation_dir)
+                            if self.simulation else FaceEngine(api_client=self.api_client))
         self.face_engine.load_known_teachers(sync_with_backend=self.data_manager.is_online)
         self.rfid_service = RFIDService()
 
@@ -466,7 +470,8 @@ class KioskUI(QMainWindow):
         self.camera_thread.teacher_detected.connect(self.on_teacher_detected)
         self.camera_thread.face_failed.connect(self.on_face_scan_failed)
         self.camera_thread.face_presence_changed.connect(self.on_face_presence_changed)
-        self.camera_thread.start()
+        if not self.simulation:
+            self.camera_thread.start()
 
         self.rfid_thread = RFIDThread(self.rfid_service)
         self.rfid_thread.tag_detected.connect(self.on_rfid_scanned)
@@ -1187,7 +1192,7 @@ class KioskUI(QMainWindow):
     def check_backend_connection(self):
         snap = self.data_manager.get_status_snapshot()
         self.update_status_badge(snap)
-        if snap.get("online"):
+        if snap.get("online") and not self.simulation:
             # Chạy check_and_reload_if_updated ở background thread để không chặn Qt Main Thread
             if self._face_reload_lock.acquire(blocking=False):
                 def _bg_check_face_db():
@@ -1243,13 +1248,14 @@ class KioskUI(QMainWindow):
             try:
                 tid = str(teacher_snapshot.get("id", "")).strip()
                 uuid_pattern = r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
-                if not re.match(uuid_pattern, tid, re.IGNORECASE):
-                    code = teacher_snapshot.get("employeeCode")
-                    if code:
-                        db_t = self.data_manager.get_teacher_by_code(code)
-                        if db_t and db_t.get("id"):
-                            tid = db_t["id"]
-                            teacher_snapshot["id"] = tid
+                code = teacher_snapshot.get("employeeCode")
+                db_t = self.data_manager.get_teacher_by_code(code) if code else None
+                if not db_t or db_t.get("status") != "active":
+                    raise OfflineBusinessError("Giảng viên chưa được đồng bộ hoặc tài khoản đã bị khóa.")
+                if re.match(uuid_pattern, tid, re.IGNORECASE) and tid != db_t.get("id"):
+                    raise OfflineBusinessError("Dữ liệu khuôn mặt cần đồng bộ lại.")
+                tid = db_t["id"]
+                teacher_snapshot.update(db_t)
                 if tid and re.match(uuid_pattern, tid, re.IGNORECASE):
                     active_tx = self.data_manager.get_active_borrow(tid)
                 else:
@@ -1267,6 +1273,13 @@ class KioskUI(QMainWindow):
         if seq != self._face_lookup_seq or self.state != KioskState.UNIFIED_READY or self.current_teacher is None:
             return
 
+        if err_msg:
+            self.current_teacher = None
+            self.auto_mode = ""
+            self.refresh_unified_view()
+            self.status_bar.setText(err_msg)
+            self.camera_thread.set_ai_enabled(True)
+            return
         if teacher_snapshot.get("id"):
             self.current_teacher["id"] = teacher_snapshot["id"]
 
@@ -1412,8 +1425,14 @@ class KioskUI(QMainWindow):
             # Uu tien kiem tra nhanh The Quan Ly trong cache cuc bo truoc (<1ms)
             cached_mgr = self.offline_store.get_manager_by_rfid(epc)
             if cached_mgr:
-                self._enter_manager_mode(cached_mgr)
-                return
+                try:
+                    mgr = self.data_manager.get_manager_by_rfid(epc)
+                except BackendAPIError as exc:
+                    self.status_bar.setText(str(exc))
+                    return
+                if mgr:
+                    self._enter_manager_mode(mgr)
+                    return
 
             try:
                 eq = self.data_manager.get_equipment_by_epc(epc)
@@ -1487,7 +1506,10 @@ class KioskUI(QMainWindow):
     def _enter_manager_mode(self, mgr: dict):
         hall_info = mgr.get("lectureHall") or {}
         mgr_hall_code = (hall_info.get("code") or "").upper()
-        if mgr_hall_code and mgr_hall_code != self.current_hall_code:
+        if mgr.get("status") != "active" or not mgr_hall_code:
+            self.status_bar.setText("Thẻ quản lý đã bị khóa hoặc chưa được gán giảng đường.")
+            return
+        if mgr_hall_code != self.current_hall_code:
             self.status_bar.setText(f"Thẻ quản lý thuộc tòa {mgr_hall_code}, không phải {self.current_hall_code}.")
             return
 
@@ -2463,6 +2485,8 @@ class KioskUI(QMainWindow):
         elif key in (Qt.Key_Return, Qt.Key_Enter) and self.state == KioskState.UNIFIED_READY:
             if self.btn_confirm.isEnabled():
                 self.submit_transaction()
+        elif not self.demo_keys:
+            super().keyPressEvent(event)
         elif key == Qt.Key_M:
             target_key = "EPC-MGR-001"
             try:

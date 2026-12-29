@@ -63,8 +63,8 @@ async function bootstrap() {
   });
 
   const port = process.env.PORT ?? 3002;
-  await app.listen(port, '0.0.0.0');
-  console.log(`Backend is running on: http://0.0.0.0:${port}/api`);
+  await app.listen(port, process.env.HOST || '0.0.0.0');
+  Logger.log(`Backend is running on ${await app.getUrl()}/api`, 'Bootstrap');
 }
 
 await bootstrap();

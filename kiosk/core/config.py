@@ -49,7 +49,7 @@ REQUEST_TIMEOUT = 5.0  # Giây (tránh treo giao diện)
 
 # Cấu hình AI Face Recognition (Tối ưu hóa CPU/GPU Jetson Nano)
 # Với quy mô N=1000 khuôn mặt:
-# - RECOGNITION_TOLERANCE = 0.33: Chấp nhận người quen (d < 0.33), từ chối người lạ (d >= 0.34)
+# - RECOGNITION_TOLERANCE mặc định 0.42, có thể cấu hình qua FACE_TOLERANCE.
 # - FACE_DEDUP_TOLERANCE = 0.36: Chặn trùng lặp khuôn mặt cùng 1 người (thực tế ~0.20-0.35, khác người >= 0.42)
 RECOGNITION_TOLERANCE = float(os.environ.get("FACE_TOLERANCE", "0.42"))
 FACE_DEDUP_TOLERANCE = 0.36
