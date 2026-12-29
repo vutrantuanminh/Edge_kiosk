@@ -1,8 +1,8 @@
 # Kiến trúc hệ thống và luồng dữ liệu
 
-**Edge Kiosk · Phase 01 · 28/12/2026**
-Branch `refactor/restructure-kiosk` · HEAD `713105c7699e3c2d9d495b0380d7b3a13e41b26f`
-Khảo sát tĩnh mã và cấu hình trong working tree có thay đổi chưa commit. [Quy ước nguồn và phiên bản](00_PROJECT_OVERVIEW.md)
+**Edge Kiosk · Phase 01 · Cập nhật 29/12/2026**
+Branch `refactor/restructure-kiosk` · HEAD `ef2d02221a60b05fcdd3a81dd67b22caac8ae49f`
+Đối chiếu mã trong working tree và kết quả kiểm thử ngày 29/12/2026. [Quy ước nguồn và phiên bản](00_PROJECT_OVERVIEW.md)
 
 [00](00_PROJECT_OVERVIEW.md) · **01** · [02](02_TECHNOLOGY_STACK.md) · [03](03_CODEBASE_MAP.md) · [04](04_FUNCTIONAL_INVENTORY.md) · [05](05_KNOWLEDGE_MAP.md) · [06](06_THESIS_READINESS.md) · [07](07_OPEN_QUESTIONS.md)
 
@@ -27,7 +27,8 @@ flowchart LR
   P[PN532] -->|I2C| C[rfid_reader_c]
   C -->|stdout UID| RFID
   P -.->|CircuitPython| RFID
-  Web[Web Admin] -->|fetch| API
+  Static[HTTP tĩnh 8081] -->|HTML CSS JS| Web[Web Admin trong trình duyệt]
+  Web -->|fetch API 3002| API
   CLI[CLI quản trị] -->|HTTP| API
   HTTP -->|HTTP JSON và tải file| API
   subgraph Server["Máy chạy backend"]
@@ -36,14 +37,18 @@ flowchart LR
     SV -->|execFile| PY[Python đăng ký và xóa]
     PY <--> FILE[(NPY JPG NPZ)]
     API -->|photo và face-db| FILE
-    SV -.->|scan hardware| RC[Đầu đọc C phía backend]
+    SV -.->|scan hardware --once| RC[Đầu đọc C phía backend]
   end
   ORM <--> DB[(PostgreSQL)]
 ```
 
 **X.** [KioskUI.__init__](../../kiosk/ui/kiosk_app.py) tạo client, store, manager, engine, thread và signal. [RFIDService](../../kiosk/iot/rfid_service.py) quản lý tiến trình C hoặc driver Python. [apiFetch](../../web_admin/index.html) và [KioskAPIClient](../../kiosk/core/api_client.py) gọi API theo URL cấu hình. [bootstrap](../../backend/src/main.ts) đặt prefix `/api`. [AppModule](../../backend/src/app.module.ts) đăng ký controller gốc, bảy module nghiệp vụ và chín entity.
 
-**Điểm dễ nhầm khi thuyết trình.** Chức năng quét phần cứng trên web gọi `EquipmentsService.scanRfidHardware`, tìm binary và I2C trên máy **backend**. Kiosk có đường đọc riêng. Đăng ký qua web chạy Python trên máy chủ, còn nhận diện trực tiếp chạy trong kiosk. Tệp NPZ có thể là hai bản trên hai máy. Xem [backend/src/equipments/equipments.service.ts](../../backend/src/equipments/equipments.service.ts), [backend/src/teachers/teachers.service.ts](../../backend/src/teachers/teachers.service.ts), [kiosk/ai/face_engine.py](../../kiosk/ai/face_engine.py).
+**Vị trí xử lý.** Chức năng quét phần cứng trên web gọi `EquipmentsService.scanRfidHardware`, tìm binary và I2C trên máy **backend**. Backend gọi `rfid_reader_c --once` và chờ tối đa 15 giây. Tiến trình kết thúc sau UID đầu tiên. Kiosk gọi binary không có cờ này để đọc liên tục. Đăng ký qua web chạy Python trên máy chủ, còn nhận diện trực tiếp chạy trong kiosk. Tệp NPZ có thể là hai bản trên hai máy. Xem [backend/src/equipments/equipments.service.ts](../../backend/src/equipments/equipments.service.ts), [backend/src/teachers/teachers.service.ts](../../backend/src/teachers/teachers.service.ts), [kiosk/ai/face_engine.py](../../kiosk/ai/face_engine.py).
+
+**Khởi động và chọn máy chủ.** [Script Jetson](../../scripts/start_kiosk_jetson.sh) nạp `runtime.env` nếu đọc được, chạy `make` cho RFID, kiểm tra khóa tiến trình và quyền I2C. Khi có `backend/node_modules`, thiếu `KIOSK_BACKEND_URL` và chưa thấy tiến trình `nest start`, script chạy backend dev. [Kiosk](../../kiosk/core/config.py) ưu tiên URL đã đặt, sau đó dùng `DEFAULT_BACKEND_IP` hoặc tự chọn IP với cổng 3002. Chỉ đặt `DEFAULT_BACKEND_IP` vẫn có thể kích hoạt nhánh khởi động backend cục bộ.
+
+**Web Admin.** Sơ đồ dùng cổng mặc định khi chạy [open_admin.sh](../../scripts/open_admin.sh). Trình duyệt tải trang tĩnh rồi gửi yêu cầu trực tiếp đến API. Khi bật `KIOSK_API_KEY`, middleware cho phép `/health` và `OPTIONS` đi qua. Kiosk kiểm tra `/health`. Web Admin kiểm tra `/teachers` để phát hiện lỗi 401. [main.ts](../../backend/src/main.ts), [index.html](../../web_admin/index.html).
 
 ## 2. Tầng và quyền quyết định
 
@@ -96,7 +101,8 @@ Sơ đồ rút gọn nhánh lỗi mạng vào nhánh local. Nếu server đã co
 ### Điều khiển phiên
 
 - `UNIFIED_READY` nhận thẻ trước hoặc sau mặt. `_lookup_worker` tra tài khoản và phiếu, `_face_lookup_seq` loại kết quả tra cứu thuộc phiên cũ. `_on_teacher_lookup_done` chọn `TRA` khi có phiếu với items, nếu không thì đi theo nhánh mượn khi định danh hợp lệ. Có chuyển tay khi trạng thái offline chưa rõ. `retry_face_only` giữ thiết bị đã quét.
-- `submit_transaction` kiểm tra `_tx_in_flight`, chụp dữ liệu phiên cho worker, trả kết quả qua `SyncSignalBridge.tx_finished`. `TRANSACTION_RESULT` hiển thị kết quả rồi reset. Các hằng mặc định là 25 giây cho phiên thường và 5 giây cho màn kết quả. Các trang quản lý có timer riêng.
+- `submit_transaction` kiểm tra `_tx_in_flight`, chụp dữ liệu phiên cho worker, trả kết quả qua `SyncSignalBridge.tx_finished`. `TRANSACTION_RESULT` hiển thị kết quả rồi reset. Các hằng mặc định là 25 giây cho phiên thường và 5 giây cho màn kết quả. Menu quản lý đặt 60 giây. Trang thêm, sửa và các bảng khi hiển thị dữ liệu đặt 90 giây.
+- `initUI` đặt camera bên trái và các trang nghiệp vụ trong `right_stack` bên phải. Khi vào quản lý, kiosk tạm dừng thu hình, ẩn khung camera và xóa bộ lọc cũ. `reset_to_ready` khôi phục màn hình nhận diện.
 - Thẻ quản lý dẫn tới `MANAGER_MODE`, danh sách, thêm, sửa, lịch sử hoặc sự cố. `_enter_manager_mode` kiểm tra trạng thái và mã tòa. Đây là kiểm tra tại client. Chưa xác minh quyền theo người dùng ở từng API.
 
 Căn cứ tại [KioskState, on_rfid_scanned, submit_transaction, reset_to_ready](../../kiosk/ui/kiosk_app.py).
@@ -114,7 +120,9 @@ Căn cứ tại [KioskState, on_rfid_scanned, submit_transaction, reset_to_ready
 | Hủy | `cancel` chỉ chấp nhận `active` và đổi thành `cancelled` | Hoàn thiết bị có item `borrowed` về `available`. Mã hủy giữ nguyên itemStatus. |
 | Khắc phục | `EquipmentsService.update` chuyển từ trạng thái khác sang `available` | Đóng các incident đang mở của **thiết bị**. |
 
-`processReturn` từ chối sự cố ngoài phiếu, trùng EPC giữa danh sách trả và sự cố, hoặc chỉ quét nhầm mà không xử lý món nào thuộc phiếu. `lectureHallId` và `borrowRef` được kiểm tra khi có giá trị. `borrowRef` có thể khớp ID phiếu hoặc `clientTxId` lúc mượn. Xem [backend/src/transactions/dto/return.dto.ts](../../backend/src/transactions/dto/return.dto.ts), [backend/src/transactions/transactions.service.ts](../../backend/src/transactions/transactions.service.ts), [backend/src/equipments/equipments.service.ts](../../backend/src/equipments/equipments.service.ts).
+Kiosk yêu cầu xác định được ID giảng đường trước khi gửi lệnh mượn. Với client khác, `createBorrow` dùng tòa của thiết bị đầu tiên nếu thiếu `lectureHallId`, rồi kiểm tra mọi thiết bị thuộc cùng tòa. [KioskUI](../../kiosk/ui/kiosk_app.py), [TransactionsService](../../backend/src/transactions/transactions.service.ts).
+
+`processReturn` từ chối sự cố ngoài phiếu, trùng EPC giữa danh sách trả và sự cố, hoặc chỉ quét nhầm mà không xử lý món nào thuộc phiếu. `lectureHallId` và `borrowRef` được kiểm tra khi có giá trị. `borrowRef` có thể khớp ID phiếu hoặc `clientTxId` lúc mượn. Khi trả online, kiosk lấy tham chiếu từ phiếu trong cache, ưu tiên `clientTxId` rồi đến ID phiếu. [KioskDataManager](../../kiosk/core/data_manager.py). Xem [backend/src/transactions/dto/return.dto.ts](../../backend/src/transactions/dto/return.dto.ts), [backend/src/transactions/transactions.service.ts](../../backend/src/transactions/transactions.service.ts), [backend/src/equipments/equipments.service.ts](../../backend/src/equipments/equipments.service.ts).
 
 ## 4. Dữ liệu và phạm vi nhất quán
 
@@ -147,6 +155,7 @@ stateDiagram-v2
     SYNCED --> [*]: Dọn sau thời gian lưu
 ```
 
+- `KioskDataManager` kiểm tra `GET /api/health` khi khởi tạo và trong `run_sync_cycle`. Handler trả trạng thái và thời gian, không truy vấn DB. Sau lần thất bại liên tiếp thứ 2 và các lần chia hết cho 3, worker thử `try_rediscover_backend`. Nếu không cố định URL hoặc IP, client kiểm tra `/equipments` trên địa chỉ ứng viên bằng session hiện tại. [AppController](../../backend/src/app.controller.ts), [KioskAPIClient](../../kiosk/core/api_client.py).
 - Worker dùng `_sync_lock` tránh hai chu kỳ chồng nhau. Mặc định đợi 4 giây giữa các chu kỳ, kiểm tra hạn làm mới 20 giây. Lấy tối đa 50 lệnh `PENDING` mỗi lượt theo `id ASC`, tiếp tục đọc theo lô. Lệnh conflict được tách khỏi tập chờ nên các lệnh sau vẫn có thể đi tiếp.
 - `_handle_response` xếp 408, 429 và 5xx vào `NetworkConnectionError`. Khi replay, lỗi này và 401/403 giữ lệnh để thử lại. Lỗi nghiệp vụ khác thành conflict, ngoại lệ riêng là xóa thiết bị gặp 404. Phân biệt với gọi trực tiếp, nơi 401/403 đi theo `BackendAPIError`.
 - Khi xả xong, manager tải lại giảng đường, cán bộ, giáo viên active, thiết bị, phiếu active và tối đa 100 giao dịch gần nhất. Có kiểm tra pending xen kẽ và dọn `SYNCED` cũ hơn 7 ngày. Các lần tải diễn ra riêng. **S** — Một lỗi giữa chừng có thể để lại cache từ nhiều thời điểm.

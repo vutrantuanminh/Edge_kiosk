@@ -8,6 +8,7 @@ set -e
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
 DIR="$( cd "$SCRIPT_DIR/.." && pwd )"
 cd "$DIR"
+# Nạp cấu hình lưu trên Jetson trước khi chọn Backend và giảng đường.
 config_file="${XDG_CONFIG_HOME:-$HOME/.config}/edge-kiosk/runtime.env"
 if [ -r "$config_file" ]; then
     set -a
@@ -15,6 +16,7 @@ if [ -r "$config_file" ]; then
     set +a
 fi
 
+# Biên dịch chương trình đọc RFID trước khi mở giao diện.
 make -C "$DIR/kiosk/iot"
 
 # Tránh chạy nhiều kiosk trên cùng máy
@@ -35,7 +37,7 @@ if command -v systemctl &>/dev/null && ! systemctl is-active --quiet postgresql 
     sudo systemctl start postgresql 2>/dev/null || true
 fi
 
-# Khoi dong Backend neu co san node_modules tren may cuc bo
+# Chỉ chạy Backend cục bộ khi chưa cấu hình máy chủ riêng.
 if [ -d "$DIR/backend/node_modules" ] && [ -z "${KIOSK_BACKEND_URL:-}" ]; then
     BACKEND_PID=$(pgrep -f "nest start" || true)
     if [ -z "$BACKEND_PID" ]; then
@@ -52,6 +54,7 @@ export PYTHONUNBUFFERED=1
 export KIOSK_HALL_CODE="${KIOSK_HALL_CODE:-D9}"
 
 echo "🚀 [Kiosk] Khởi chạy Kiosk cho tòa nhà: [$KIOSK_HALL_CODE]"
+# Ưu tiên Python của dự án, sau đó dùng Python hệ thống.
 if [ -x "$DIR/.venv/bin/python" ]; then
     exec "$DIR/.venv/bin/python" "$DIR/kiosk/main.py"
 fi

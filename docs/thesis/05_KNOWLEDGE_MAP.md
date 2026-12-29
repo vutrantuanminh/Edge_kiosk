@@ -1,8 +1,8 @@
 # Bản đồ kiến thức để đọc mã và bảo vệ
 
-**Edge Kiosk · Phase 01 · 28/12/2026**
-Branch `refactor/restructure-kiosk` · HEAD `713105c7699e3c2d9d495b0380d7b3a13e41b26f`
-Khảo sát tĩnh mã và cấu hình trong working tree có thay đổi chưa commit. [Quy ước nguồn và phiên bản](00_PROJECT_OVERVIEW.md)
+**Edge Kiosk · Phase 01 · Cập nhật 29/12/2026**
+Branch `refactor/restructure-kiosk` · HEAD `ef2d02221a60b05fcdd3a81dd67b22caac8ae49f`
+Đối chiếu mã trong working tree và kết quả kiểm thử ngày 29/12/2026. [Quy ước nguồn và phiên bản](00_PROJECT_OVERVIEW.md)
 
 [00](00_PROJECT_OVERVIEW.md) · [01](01_SYSTEM_ARCHITECTURE.md) · [02](02_TECHNOLOGY_STACK.md) · [03](03_CODEBASE_MAP.md) · [04](04_FUNCTIONAL_INVENTORY.md) · **05** · [06](06_THESIS_READINESS.md) · [07](07_OPEN_QUESTIONS.md)
 
@@ -61,9 +61,11 @@ Khảo sát tĩnh mã và cấu hình trong working tree có thay đổi chưa c
 | Mức | Cần nắm | Bài tự kiểm tra và căn cứ |
 |---|---|---|
 | P0 | Sơ đồ máy và dữ liệu | Vẽ máy chạy backend, kiosk, trình duyệt, DB, nơi nối camera và PN532. Phân biệt sơ đồ thực tế với cấu hình hỗ trợ. [scripts/start_kiosk_jetson.sh](../../scripts/start_kiosk_jetson.sh), [scripts/sync_and_run.sh](../../scripts/sync_and_run.sh) |
+| P0 | Điểm kết nối | Với Web Admin mở ở cổng 8081, xác định URL API mặc định và cách đổi khi backend ở máy khác. Giải thích vì sao kiosk có thể nhận `/health` thành công nhưng Web Admin báo kiểm tra khóa khi gọi `/teachers`. [open_admin.sh](../../scripts/open_admin.sh), [main.ts](../../backend/src/main.ts), [Web Admin](../../web_admin/index.html) |
+| P1 | Chọn máy chủ trên Jetson | So sánh ba trường hợp đặt URL, chỉ đặt IP hoặc để tự dò. Chỉ ra khi nào launcher chạy backend cục bộ và khi nào worker thử lại `/equipments`. [start_kiosk_jetson.sh](../../scripts/start_kiosk_jetson.sh), [config.py](../../kiosk/core/config.py), [api_client.py](../../kiosk/core/api_client.py) |
 | P1 | Seed, migration và synchronize | Giải thích tác động trên DB trống và DB đã có bảng, vị trí schema và dữ liệu mẫu. [backend/src/app.module.ts](../../backend/src/app.module.ts), [backend/src/database/seed.ts](../../backend/src/database/seed.ts), [backend/src/data-source.ts](../../backend/src/data-source.ts) |
-| P2 | Build native và môi trường | Tại sao phải đối chiếu kiến trúc binary, quyền I2C, thư viện Qt, OpenCV và môi trường Python? [kiosk/iot/Makefile](../../kiosk/iot/Makefile), [scripts/setup_local.sh](../../scripts/setup_local.sh) |
-| P3 | Tái lập hiện vật | Phân biệt commit với working tree qua [00](00_PROJECT_OVERVIEW.md), chỉ ra migration mới nằm ở đâu và dữ liệu nào bị Git bỏ qua. |
+| P2 | Build native và môi trường | Giải thích vì sao Web Admin cần `--once` còn kiosk đọc liên tục. Xác định máy cần có binary và quyền I2C trong từng trường hợp. [main.c](../../kiosk/iot/src/main.c), [scanRfidHardware](../../backend/src/equipments/equipments.service.ts), [kiosk/iot/Makefile](../../kiosk/iot/Makefile), [scripts/setup_local.sh](../../scripts/setup_local.sh) |
+| P3 | Tái lập bản mã | Phân biệt commit với working tree qua [00](00_PROJECT_OVERVIEW.md), chỉ ra migration khởi tạo nằm ở đâu và dữ liệu nào bị Git bỏ qua. |
 
 ## 7. Kiểm thử
 

@@ -1,8 +1,8 @@
 # Bản đồ mã nguồn theo đường gọi
 
-**Edge Kiosk · Phase 01 · 28/12/2026**
-Branch `refactor/restructure-kiosk` · HEAD `713105c7699e3c2d9d495b0380d7b3a13e41b26f`
-Khảo sát tĩnh mã và cấu hình trong working tree có thay đổi chưa commit. [Quy ước nguồn và phiên bản](00_PROJECT_OVERVIEW.md)
+**Edge Kiosk · Phase 01 · Cập nhật 29/12/2026**
+Branch `refactor/restructure-kiosk` · HEAD `ef2d02221a60b05fcdd3a81dd67b22caac8ae49f`
+Đối chiếu mã trong working tree và kết quả kiểm thử ngày 29/12/2026. [Quy ước nguồn và phiên bản](00_PROJECT_OVERVIEW.md)
 
 [00](00_PROJECT_OVERVIEW.md) · [01](01_SYSTEM_ARCHITECTURE.md) · [02](02_TECHNOLOGY_STACK.md) · **03** · [04](04_FUNCTIONAL_INVENTORY.md) · [05](05_KNOWLEDGE_MAP.md) · [06](06_THESIS_READINESS.md) · [07](07_OPEN_QUESTIONS.md)
 
@@ -12,10 +12,13 @@ Khảo sát tĩnh mã và cấu hình trong working tree có thay đổi chưa c
 
 | Tình huống | Các symbol nên tìm theo thứ tự |
 |---|---|
+| Khởi động Jetson | `start_kiosk_jetson.sh` → `runtime.env` nếu có → `make` → kiểm tra khóa và I2C → backend cục bộ nếu đủ điều kiện → `kiosk/main.py` → `KioskUI.__init__` |
+| Chọn API và kiểm tra kết nối | `core.config.BACKEND_URL` → `KioskAPIClient.__init__` → `KioskDataManager.__init__` và `run_sync_cycle` → `check_health` → `AppController.getHealth` |
+| Quét một thẻ từ web | `scanFromPn532Hardware` → `apiFetch` → `GET /api/equipments/scan/hardware` → `EquipmentsController.scanHardware` → `EquipmentsService.scanRfidHardware` → `rfid_reader_c --once` → `onRfidScanned` |
 | Đặt mặt trước camera | `CameraThread.run` → `FaceEngine.match_face` → signal `teacher_detected` → `KioskUI.on_teacher_detected` → `_lookup_worker` → `_on_teacher_lookup_done` |
 | Quẹt thẻ | `pn532_read_passive_target` → `main` in UID → `_c_binary_loop` → `trigger_tag` → `RFIDThread.on_tag` → `on_rfid_scanned` |
 | Xác nhận mượn | `submit_transaction` → `_tx_worker` → `KioskDataManager.borrow_equipments` → `KioskAPIClient.borrow_equipments` → `TransactionsController.borrow` → `TransactionsService.createBorrow` |
-| Trả thiếu | `_toggle_return_tick` hoặc quét → `_open_incident_popup` nếu có sự cố → `submit_transaction` → `return_equipments` → `processReturn` → `_on_tx_finished` |
+| Trả thiếu | `_toggle_return_tick` hoặc quét → `_open_incident_popup` nếu có sự cố → `submit_transaction` → `KioskDataManager.return_equipments` → `KioskAPIClient.return_equipments` → `TransactionsController.processReturn` → `TransactionsService.processReturn` → `_on_tx_finished` |
 | Mất mạng | `should_use_local_store` hoặc `NetworkConnectionError` → `record_offline_*` → `run_sync_cycle` → `flush_pending_queue` → `replay_request` → `mark_*` |
 | Đăng ký qua web | `captureAndEnroll` → `TeachersController.enrollWeb` → `TeachersService.enrollWeb` → `process_enrollment` → `add_or_update_teacher` → lưu hồ sơ |
 | Xem báo cáo | `switchTab` → `loadReports` → `loadEquipments`, `loadTransactions`, `loadIncidents` → `renderReportsKpis` và `renderTopTables` |
@@ -27,7 +30,7 @@ Các mũi tên rút gọn ranh giới HTTP, Qt signal và subprocess. Xem [01](0
 | File chính | Caller → trách nhiệm → callee | Ưu tiên |
 |---|---|---|
 | [kiosk/main.py](../../kiosk/main.py) | Lệnh Python hoặc launcher → thiết lập đường dẫn import → `ui.kiosk_app.main` tạo `QApplication` và `KioskUI` | P1 |
-| [kiosk/ui/kiosk_app.py](../../kiosk/ui/kiosk_app.py) | `main` hoặc simulator → `KioskUI.initUI`, `KioskState`, `SyncSignalBridge`, `CameraThread`, `RFIDThread` → engine, service, manager, timer. Đọc từ `__init__` rồi đến handler, có thể bỏ qua style lượt đầu. | P0 |
+| [kiosk/ui/kiosk_app.py](../../kiosk/ui/kiosk_app.py) | `main` hoặc simulator → `KioskUI.initUI`, `ManagerTable`, `KioskState`, `SyncSignalBridge`, `CameraThread`, `RFIDThread` → engine, service, manager, timer. Đọc từ `__init__` rồi đến handler, có thể bỏ qua style lượt đầu. | P0 |
 | [kiosk/core/config.py](../../kiosk/core/config.py) | UI, client, driver và AI import → `detect_backend_ip`, `get_jetson_csi_pipeline`, đường dẫn và hằng → biến môi trường, kiểm tra nền tảng | P1 |
 | [kiosk/core/data_manager.py](../../kiosk/core/data_manager.py) | UI và worker → `KioskDataManager` chọn online/local, quản lý trạng thái kết nối → `KioskAPIClient`, `OfflineStore`, listener | P0 |
 | [kiosk/core/api_client.py](../../kiosk/core/api_client.py) | Manager, FaceEngine và bài live → `KioskAPIClient._handle_response`, `replay_request`, phương thức theo tài nguyên → requests, API và file tải về | P0 |
@@ -36,12 +39,14 @@ Các mũi tên rút gọn ranh giới HTTP, Qt signal và subprocess. Xem [01](0
 | [kiosk/ai/enroll_from_image.py](../../kiosk/ai/enroll_from_image.py) | `TeachersService.enrollWeb` → `main` và `process_enrollment` → OpenCV, face_recognition, FaceEngine, JSON qua stdout | P0 |
 | [kiosk/ai/remove_teacher_embedding.py](../../kiosk/ai/remove_teacher_embedding.py) | `TeachersService.cleanupTeacherFiles` → `main` → `FaceEngine.remove_teacher`, lưu cache AI | P1 |
 | [kiosk/iot/rfid_service.py](../../kiosk/iot/rfid_service.py) | `RFIDThread` → `RFIDService._init_hardware`, `start`, `_c_binary_loop` hoặc `_python_loop` → subprocess C hoặc PN532 Python, callback | P0 |
-| [kiosk/iot/src/main.c](../../kiosk/iot/src/main.c) | RFIDService, CLI, backend hoặc người chạy binary → `main`, `sigint_handler` → cấu hình SAM, vòng đọc, lọc lặp, stdout | P0 |
+| [kiosk/iot/src/main.c](../../kiosk/iot/src/main.c) | RFIDService, CLI, backend hoặc người chạy binary → `main`, `sigint_handler` → cấu hình SAM, vòng đọc, lọc lặp, stdout. Cờ `--once` dừng sau UID đầu tiên | P0 |
 | [kiosk/iot/src/pn532_i2c.c](../../kiosk/iot/src/pn532_i2c.c), [kiosk/iot/include/pn532_i2c.h](../../kiosk/iot/include/pn532_i2c.h) | `main` → `pn532_init`, `pn532_get_firmware_version`, `pn532_sam_config`, `pn532_read_passive_target` → frame lệnh, chờ ACK và phản hồi I2C | P1 |
-| [kiosk/iot/Makefile](../../kiosk/iot/Makefile) | Setup hoặc `_ensure_c_binary` → biên dịch và liên kết → `bin/rfid_reader_c` | P2 |
+| [kiosk/iot/Makefile](../../kiosk/iot/Makefile) | Launcher Jetson, setup hoặc `_ensure_c_binary` → biên dịch và liên kết → `bin/rfid_reader_c` | P2 |
 | [kiosk/data/](../../kiosk/data/), [.gitignore](../../.gitignore) | OfflineStore và FaceEngine → vùng runtime cho SQLite, vector, ảnh và metadata. Git giữ marker thư mục giáo viên. | P1 |
 
-**Mốc trong file UI lớn.** Đọc theo cụm `on_teacher_detected`, `on_rfid_scanned`, `refresh_unified_view`, `_rebuild_return_list`, `submit_transaction`, `_on_tx_finished`. Sau đó xem `_enter_manager_mode`, `load_equipment_list`, `save_new_equipment`, `save_edit_equipment`, `delete_selected_equipment`, `load_manager_history`, `load_manager_incidents` và `reset_to_ready`. Mỗi cụm có thể được tìm bằng tên hàm trong [kiosk/ui/kiosk_app.py](../../kiosk/ui/kiosk_app.py).
+**Mốc trong file UI lớn.** Đọc theo cụm `on_teacher_detected`, `on_rfid_scanned`, `refresh_unified_view`, `_rebuild_return_list`, `submit_transaction`, `_on_tx_finished`. Sau đó xem `_enter_manager_mode`, `load_equipment_list`, `_manager_hall_rows`, `_filter_equipment_list`, `save_new_equipment`, `save_edit_equipment`, `delete_selected_equipment`, `load_manager_history`, `_filter_history`, `load_manager_incidents`, `_filter_incidents` và `reset_to_ready`. Mỗi cụm có thể được tìm bằng tên hàm trong [kiosk/ui/kiosk_app.py](../../kiosk/ui/kiosk_app.py).
+
+**Hai nhịp kiểm tra.** `KioskUI.check_backend_connection` chạy theo timer 5 giây, đọc trạng thái từ manager và có thể kiểm tra cập nhật kho khuôn mặt. `KioskDataManager.run_sync_cycle` gọi `check_health` trong worker, mặc định chờ 4 giây giữa các chu kỳ. [KioskUI](../../kiosk/ui/kiosk_app.py), [KioskDataManager](../../kiosk/core/data_manager.py).
 
 ## 3. Backend
 
@@ -82,10 +87,10 @@ Mọi hàng ở đây thuộc [web_admin/index.html](../../web_admin/index.html)
 
 | Vùng | Symbol → dependency hoặc đích | Ưu tiên |
 |---|---|---|
-| Kết nối và tab | `getApiUrl`, `apiFetch`, `checkHealth`, `connectAdmin`, `switchTab` → fetch, bốn tab | P1 |
+| Kết nối và tab | `getApiUrl`, `apiFetch`, `checkHealth`, `connectAdmin`, `switchTab` → `GET /api/teachers`, bốn tab | P1 |
 | Giảng viên | `loadTeachers`, `filterTeachers`, `handleToggleTeacherStatus`, `handleDeleteTeacher` → API teachers | P1 |
 | Ảnh | `setupPhotoDropzone`, `startWebcam`, `takeSnapshot`, `captureAndEnroll` → FileReader, canvas, API enroll-web | P0 |
-| Kho | `loadLectureHallsForSelect`, `filterEquipments`, `onRfidScanned`, `submitEquipmentEnroll`, `saveEditEquipment`, `handleDeleteEquipment` → API kho và tòa | P1 |
+| Kho | `loadLectureHallsForSelect`, `filterEquipments`, `scanFromPn532Hardware`, `onRfidScanned`, `submitEquipmentEnroll`, `saveEditEquipment`, `handleDeleteEquipment` → API kho và tòa | P1 |
 | Phiếu | `loadTransactions`, `isTransactionOverdue`, `toggleAutoRefreshTx`, `handleCancelTransaction` → cache JS, timer, localStorage và API | P0 |
 | Báo cáo | `loadReports`, `renderReportsKpis`, `renderTopTables`, `filterIncidents`, `resolveIncidentFromWeb`, `exportCsv` → cache, API, tải file | P1 |
 
@@ -93,7 +98,7 @@ Mọi hàng ở đây thuộc [web_admin/index.html](../../web_admin/index.html)
 
 | Đường dẫn | Caller → hành động → đích | Ưu tiên |
 |---|---|---|
-| [scripts/setup_local.sh](../../scripts/setup_local.sh), [scripts/start_kiosk_jetson.sh](../../scripts/start_kiosk_jetson.sh), [scripts/sync_and_run.sh](../../scripts/sync_and_run.sh), [scripts/open_admin.sh](../../scripts/open_admin.sh) | Người vận hành → cài đặt, launcher Jetson, SSH/rsync hoặc trình duyệt → backend, kiosk, web | P1 |
+| [scripts/setup_local.sh](../../scripts/setup_local.sh), [scripts/start_kiosk_jetson.sh](../../scripts/start_kiosk_jetson.sh), [scripts/sync_and_run.sh](../../scripts/sync_and_run.sh), [scripts/open_admin.sh](../../scripts/open_admin.sh) | Người vận hành → cài đặt, launcher Jetson, SSH/rsync hoặc trình duyệt → backend, kiosk, web qua HTTP cổng 8081 | P1 |
 | [scripts/manage_teachers.sh](../../scripts/manage_teachers.sh), [kiosk/cli/scan_face_teacher.py](../../kiosk/cli/scan_face_teacher.py) | Menu/lệnh shell → `scan_and_enroll` → camera, FaceEngine, REST do shell gọi | P1 |
 | [scripts/manage_equipments.sh](../../scripts/manage_equipments.sh), [kiosk/cli/scan_rfid_equipment.py](../../kiosk/cli/scan_rfid_equipment.py) | Menu/lệnh shell → `interactive_rfid_scan`, `check_epc_exists` → binary, nhập tay, REST | P1 |
 | [scripts/set_master_key.sh](../../scripts/set_master_key.sh), [tools/admin/set_master_key.py](../../tools/admin/set_master_key.py) | CLI → `list_keys`, `set_key`, `clear_key` → API cán bộ và tòa | P1 |

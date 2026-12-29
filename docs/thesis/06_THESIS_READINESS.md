@@ -1,12 +1,14 @@
 # Mức độ sẵn sàng cho báo cáo và bảo vệ
 
-**Edge Kiosk · Phase 01 · 28/12/2026**
-Branch `refactor/restructure-kiosk` · HEAD `713105c7699e3c2d9d495b0380d7b3a13e41b26f`
-Khảo sát tĩnh mã và cấu hình trong working tree có thay đổi chưa commit. [Quy ước nguồn và phiên bản](00_PROJECT_OVERVIEW.md)
+**Edge Kiosk · Phase 01 · Cập nhật 29/12/2026**
+Branch `refactor/restructure-kiosk` · HEAD `ef2d02221a60b05fcdd3a81dd67b22caac8ae49f`
+Đối chiếu mã trong working tree và kết quả kiểm thử ngày 29/12/2026. [Quy ước nguồn và phiên bản](00_PROJECT_OVERVIEW.md)
 
 [00](00_PROJECT_OVERVIEW.md) · [01](01_SYSTEM_ARCHITECTURE.md) · [02](02_TECHNOLOGY_STACK.md) · [03](03_CODEBASE_MAP.md) · [04](04_FUNCTIONAL_INVENTORY.md) · [05](05_KNOWLEDGE_MAP.md) · **06** · [07](07_OPEN_QUESTIONS.md)
 
-**S — Kết luận.** Có thể viết bản thảo về kiến trúc, hiện thực và luồng nghiệp vụ. Phần đánh giá nhận dạng, khả năng duy trì dịch vụ khi mất mạng và hiệu năng trên thiết bị còn thiếu phép đo gắn với bản mã cụ thể. Không chấm điểm phần trăm hoàn thành vì chưa có bộ tiêu chí nghiệm thu được xác nhận.
+**K.** Build và 48 ca kiểm thử trên máy phát triển đã đạt.
+
+**S.** Có thể viết bản thảo về kiến trúc, hiện thực và luồng nghiệp vụ. Phần đánh giá nhận dạng, khả năng duy trì dịch vụ khi mất mạng và hiệu năng trên thiết bị còn thiếu phép đo gắn với bản mã cụ thể. Không chấm điểm phần trăm hoàn thành vì chưa có bộ tiêu chí nghiệm thu được xác nhận.
 
 ## 1. Ma trận nội dung báo cáo
 
@@ -16,7 +18,7 @@ Khảo sát tĩnh mã và cấu hình trong working tree có thay đổi chưa c
 | Cơ sở công nghệ | Nhận ảnh, HOG, gọi hàm trích vector, khoảng cách, I2C, Qt, REST, SQLite và transaction. [02](02_TECHNOLOGY_STACK.md) | Tài liệu học thuật về thuật toán và mô hình đúng phiên bản, cơ sở chọn công nghệ và so sánh phương án. Cần nguồn ngoài repository cho phần tổng quan nghiên cứu. |
 | Phân tích và thiết kế | Ranh giới tiến trình, sơ đồ dữ liệu, luồng mượn/trả, trạng thái hàng đợi tại [01](01_SYSTEM_ARCHITECTURE.md). | Sơ đồ triển khai vật lý đã kiểm tra, phân quyền mong muốn, ngoại lệ nghiệp vụ và quy trình xử lý xung đột. |
 | Hiện thực | Từ signal đến UI, từ DTO đến DB, từ lệnh local đến replay. Dùng [03](03_CODEBASE_MAP.md) và [04](04_FUNCTIONAL_INVENTORY.md) làm mục lục dẫn chứng. | Chốt bản mã demo, giải thích phần tự phát triển, phần dùng thư viện, lý do các ngưỡng và chính sách. |
-| Kiểm thử và đánh giá | Mô tả các ca test, điều kiện rẽ nhánh và phạm vi đo của từng script ở mục 2. | Môi trường, dữ liệu hợp lệ, kết quả chạy có thể tái lập, trường hợp thất bại, so sánh với yêu cầu. |
+| Kiểm thử và đánh giá | Kết quả build, 42 ca backend và 6 ca offline ở mục 2. Có thể mô tả phạm vi đo của từng script. | Môi trường, dữ liệu hợp lệ, kết quả chạy có thể tái lập, trường hợp thất bại, so sánh với yêu cầu. |
 | Kết luận, hạn chế | Nêu rõ giới hạn về xác nhận hiện vật, tính nhất quán nhiều kiosk, phân quyền và độ bao phủ phép đo. | Đóng góp định lượng chỉ có thể kết luận sau thực nghiệm. Chưa có bằng chứng về thời gian tiết kiệm so với quy trình cũ. |
 
 ## 2. Đọc đúng bằng chứng hiện có
@@ -44,7 +46,15 @@ Khảo sát tĩnh mã và cấu hình trong working tree có thay đổi chưa c
 | 6 hàm `test_*` và đường chạy live riêng tại [kiosk/tests/test_offline_sync.py](../../kiosk/tests/test_offline_sync.py) | FIFO, mất phản hồi, conflict, sự cố, thiếu món, ràng buộc xóa và khác tòa. | Fixture giả lập và chế độ live có phạm vi khác nhau. Chế độ live ghi dữ liệu. |
 | [kiosk/tests/run_kiosk_simulator.py](../../kiosk/tests/run_kiosk_simulator.py) | `SimulatorBackend` và bảng điều khiển cung cấp dữ liệu, sự kiện thử cho giao diện kiosk. | Cần kiểm chứng riêng camera, đầu đọc, cảm ứng và tiến trình thật khi chạy cùng lúc. |
 
-Phase 01 chỉ kiểm kê, chưa thực thi các ca trên. Nên giữ riêng log chạy mới với mã bản dựng, môi trường và thời điểm. Dùng DB, thư mục AI và dữ liệu thử biệt lập khi thực nghiệm.
+**K — Kết quả ngày 29/12/2026.** Chạy trên máy phát triển với Node.js 24.24.0, Vitest 4.1.12 và Python 3.12.9. Bản mã và dấu vân tay ghi tại [00](00_PROJECT_OVERVIEW.md).
+
+| Lệnh từ thư mục gốc | Kết quả | Phạm vi |
+|---|---|---|
+| `npm --prefix backend run build` | Thành công | Biên dịch NestJS. |
+| `npm --prefix backend test` | 42/42 ca đạt trong 4 file | Controller và service với dependency giả lập. |
+| `python3 kiosk/tests/test_offline_sync.py` | 6/6 ca đạt | SQLite và `MockAPIClient`, gồm mất phản hồi sau ghi, FIFO, conflict và trả thiếu. |
+
+**C.** Lần kiểm tra này chưa chạy E2E PostgreSQL, migration trên DB, chế độ `--live`, benchmark nhận diện hay thiết bị thật. Các phép đo T1–T8 cần biên bản riêng theo từng môi trường.
 
 ## 3. Rủi ro cần phân tích sâu
 
@@ -58,10 +68,11 @@ Mức P0 nên giải quyết về bằng chứng hoặc giới hạn phạm vi t
 | P0 | [kiosk/core/offline_store.py](../../kiosk/core/offline_store.py) có nhánh trả khi thiếu phiếu cache. [backend/src/transactions/dto/return.dto.ts](../../backend/src/transactions/dto/return.dto.ts) cho phép thiếu `borrowRef` và `lectureHallId`. | Cần thử replay sau khi đã phát sinh phiếu mới cùng giáo viên. Không khẳng định mọi lệnh cũ luôn bị chặn. |
 | P0 | [flush_pending_queue](../../kiosk/core/data_manager.py) tách conflict, [UI](../../kiosk/ui/kiosk_app.py) có chỉ báo. Chưa thấy màn xử lý từng bản ghi. | Hai máy có thể chấp nhận local cùng một món. Cần quy trình xác định ai đang giữ và đối soát lệnh bị từ chối. |
 | P0 | [backend/src/main.ts](../../backend/src/main.ts) dùng khóa chung có điều kiện. [backend/src/teachers/teachers.controller.ts](../../backend/src/teachers/teachers.controller.ts) có đường ảnh và face DB. | Cần xác nhận phạm vi người được phép truy cập, lưu giữ, thu hồi và xóa bản sao. Không suy ra quyền từng người từ tên module. |
-| P1 | [scanRfidHardware](../../backend/src/equipments/equipments.service.ts) chờ `execFileAsync` tối đa 15 s. [kiosk/iot/src/main.c](../../kiosk/iot/src/main.c) in UID rồi tiếp tục vòng đọc. | Web có thể timeout dù đã có UID. Cần thử đúng binary và kiểm tra thiết bị có đang do kiosk giữ hay không. |
+| P1 | [scanRfidHardware](../../backend/src/equipments/equipments.service.ts) gọi `rfid_reader_c --once` với timeout 15 giây. [main.c](../../kiosk/iot/src/main.c) thoát sau UID đầu tiên khi bật cờ. | Kiểm tra binary đã biên dịch, quyền I2C và khả năng tranh chấp đầu đọc với kiosk. Thử riêng trường hợp không đưa thẻ vào. |
 | P1 | [backend/src/transactions/transaction.entity.ts](../../backend/src/transactions/transaction.entity.ts) có unique index cho mã lệnh, index giáo viên/trạng thái thông thường. [backend/src/transactions/transactions.service.ts](../../backend/src/transactions/transactions.service.ts) khóa giáo viên khi mượn và có đường trả kết quả cũ theo mã lệnh và giáo viên. | Cần thử đồng thời mượn, khóa tài khoản, hủy và trả. Không coi dùng lại mã lệnh với payload khác là phép kiểm tra toàn vẹn payload. |
 | P1 | [enrollWeb](../../backend/src/teachers/teachers.service.ts) phối hợp file Python và DB. [kiosk/ai/face_engine.py](../../kiosk/ai/face_engine.py) có bản NPZ local. | Lỗi giữa hai bước hoặc máy offline lâu có thể để hồ sơ và vector khác phiên bản. |
-| P1 | [backend/src/database/seed.ts](../../backend/src/database/seed.ts) bật synchronize, [backend/src/database/migrations/1798416000000-InitialSchema.ts](../../backend/src/database/migrations/1798416000000-InitialSchema.ts) là migration tạo mới chưa tracked. | Khó tái lập nếu chỉ lấy HEAD. Cần tách thử tạo DB mới và nâng cấp DB cũ trên bản sao. |
+| P1 | [backend/src/database/seed.ts](../../backend/src/database/seed.ts) bật synchronize, [backend/src/database/migrations/1798416000000-InitialSchema.ts](../../backend/src/database/migrations/1798416000000-InitialSchema.ts) đã được Git theo dõi. | Thử khởi tạo DB trống và kiểm tra tương thích schema cũ trên bản sao riêng. |
+| P1 | [KioskAPIClient](../../kiosk/core/api_client.py) dùng session có thể chứa khóa khi dò lại qua `/equipments`. [config.py](../../kiosk/core/config.py) chọn ứng viên theo cổng TCP. | Kiểm tra máy chủ đích khi có nhiều máy cùng mở cổng 3002. Đối chiếu cấu hình URL cố định trên máy demo. |
 | P1 | [kiosk/core/data_manager.py](../../kiosk/core/data_manager.py) giới hạn lịch sử trước khi lọc theo tòa. [web_admin/index.html](../../web_admin/index.html) tính KPI và quá hạn phía client. | Hai màn hình có thể khác tập dữ liệu, kỳ thống kê, đồng hồ và cấu hình. Cần giải thích mẫu số khi báo cáo. |
 
 ## 4. Kế hoạch thực nghiệm đề xuất (S, chưa chạy)
@@ -75,8 +86,8 @@ Chốt trước tiêu chí đạt với người hướng dẫn. Với từng lo
 | T3 | Thử cache trống, mất mạng giữa phiên, khởi động lại có pending, hai kiosk offline, lỗi xác thực, lỗi nghiệp vụ, phục hồi mạng. | Đếm lệnh từng trạng thái, độ trễ từ khi phục hồi đến xác nhận, lệnh còn treo, thao tác đối soát và chênh lệch local/server. |
 | T4 | Tách ảnh đăng ký, hiệu chỉnh và đánh giá. Dùng ảnh truy vấn khác phiên cho danh tính đã đăng ký và nhóm người ngoài gallery. Phân tầng ánh sáng, góc, khoảng cách và số mặt. | Báo riêng phát hiện, nhận đúng, nhận nhầm, từ chối, timeout theo nhóm. Ghi số người, số lượt và ngưỡng. Tránh dùng cùng ảnh để đăng ký và kiểm tra. |
 | T5 | Trên máy đích, đo từng bước thu hình, phát hiện, encoding, matching khi tăng số vector, tra cứu API và hiển thị. Tách khởi động nguội và máy đã chạy ổn định. | p50/p95 theo ms kèm số mẫu, FPS hiển thị, CPU, RAM và tỷ lệ timeout. Đo riêng thời gian từ khi bắt đầu phiên đến kết quả. |
-| T6 | Đọc thẻ đơn, giữ thẻ lâu, quét liên tiếp, rút đầu đọc rồi kết nối lại. So sánh kiosk, CLI và Web Admin trên đúng máy sở hữu I2C. | Lần đọc đúng/lần đưa thẻ, trùng, bỏ sót, timeout, thời gian đến UI và khả năng phục hồi. |
-| T7 | Chạy bản demo với cấu hình thực trên môi trường thử. Kiểm tra quyền theo vai trò dự kiến, thao tác đăng ký, khóa, xóa và làm mới NPZ trên hai máy. | Ma trận quyền dự kiến/thực tế, thời gian cập nhật, bản sao tồn dư, hành vi khi lỗi ghi file hoặc DB. Chỉ lưu kết quả đã ẩn dữ liệu. |
+| T6 | Đọc thẻ đơn, giữ thẻ lâu, quét liên tiếp, rút đầu đọc rồi kết nối lại. Thử `--once` khi có thẻ và khi hết 15 giây, sau đó thử cùng lúc với kiosk. So sánh kiosk, CLI và Web Admin trên đúng máy sở hữu I2C. | Lần đọc đúng/lần đưa thẻ, trùng, bỏ sót, timeout, thời gian đến UI và khả năng phục hồi. |
+| T7 | Chạy bản demo với cấu hình thực trên môi trường thử. So sánh `/health` với `/teachers` khi thiếu, sai và đúng khóa. Kiểm tra quyền theo vai trò dự kiến, thao tác đăng ký, khóa, xóa và làm mới NPZ trên hai máy. | Ma trận quyền dự kiến/thực tế, thời gian cập nhật, bản sao tồn dư, hành vi khi lỗi ghi file hoặc DB. Chỉ lưu kết quả đã ẩn dữ liệu. |
 | T8 | Tái lập từ bản mã đã chốt và DB thử trống. Kiểm tra lại trên bản sao schema cũ. Đối chiếu mã tòa, trạng thái và số bản ghi trước/sau. | Biên bản cài đặt, phiên bản, khác biệt schema, dữ liệu mẫu, khả năng khôi phục và ca demo đầu tiên. |
 
 **Cách tính cho T4.** Với nhận dạng 1:N, lấy số lượt người đã đăng ký được chấp nhận đúng danh tính chia tổng lượt người đã đăng ký. Báo riêng tỷ lệ gán sai và từ chối trên cùng mẫu số. Với người ngoài gallery, lấy số lượt bị gán bất kỳ danh tính nào chia tổng lượt ngoài gallery. Quy định trước cách tính lượt không phát hiện mặt và timeout, giữ chúng trong thống kê đầu cuối. Nếu báo riêng matching trên các lượt đã có vector, phải ghi mẫu số mới. FAR/FRR của phép xác minh 1:1 cần giao thức cặp danh tính riêng.

@@ -29,6 +29,7 @@ class NetworkConnectionError(BackendAPIError):
 class KioskAPIClient:
     def __init__(self, base_url: str = BACKEND_URL, timeout: float = REQUEST_TIMEOUT):
         self.base_url = base_url.rstrip("/")
+        # Tách thời gian chờ kết nối và chờ phản hồi khi nhận một giá trị timeout.
         if isinstance(timeout, (tuple, list)):
             self.timeout = timeout
         else:
@@ -39,6 +40,7 @@ class KioskAPIClient:
             "Accept": "application/json",
             "User-Agent": "Kiosk-Client/1.0",
         }
+        # Gắn khóa API vào session để mọi request sau đó cùng sử dụng.
         api_key = os.environ.get("KIOSK_API_KEY", "").strip()
         if api_key:
             headers["X-Kiosk-Key"] = api_key
@@ -96,6 +98,7 @@ class KioskAPIClient:
     # ==========================
     def check_health(self) -> bool:
         """Kiểm tra kết nối tới Backend (connect 1.0s, read 1.5s)."""
+        # Chỉ trả về trạng thái online/offline để kiosk quyết định chế độ hoạt động.
         try:
             res = self.session.get(f"{self.base_url}/health", timeout=(1.0, 1.5))
             return res.ok

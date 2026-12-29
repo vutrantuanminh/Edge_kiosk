@@ -16,6 +16,7 @@ IS_JETSON = os.path.exists("/etc/nv_tegra_release") or platform.machine() in ("a
 
 # Cấu hình Backend NestJS:
 def detect_backend_ip():
+    # Máy phát triển dùng localhost; Jetson thử các địa chỉ trong mạng LAN.
     if not IS_JETSON:
         return "127.0.0.1"
     candidates = ["192.168.1.6", "192.168.1.11", "172.20.10.2"]
@@ -41,6 +42,7 @@ def detect_backend_ip():
             pass
     return "192.168.1.6"
 
+# URL khai báo thủ công được ưu tiên hơn IP mặc định hoặc IP tự dò.
 BACKEND_URL = os.environ.get("KIOSK_BACKEND_URL", "").rstrip("/")
 if not BACKEND_URL:
     backend_ip = os.environ.get("DEFAULT_BACKEND_IP") or detect_backend_ip()

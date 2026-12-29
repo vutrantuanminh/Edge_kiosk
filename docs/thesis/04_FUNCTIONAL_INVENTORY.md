@@ -1,8 +1,8 @@
 # Kiểm kê chức năng và REST API
 
-**Edge Kiosk · Phase 01 · 28/12/2026**
-Branch `refactor/restructure-kiosk` · HEAD `713105c7699e3c2d9d495b0380d7b3a13e41b26f`
-Khảo sát tĩnh mã và cấu hình trong working tree có thay đổi chưa commit. [Quy ước nguồn và phiên bản](00_PROJECT_OVERVIEW.md)
+**Edge Kiosk · Phase 01 · Cập nhật 29/12/2026**
+Branch `refactor/restructure-kiosk` · HEAD `ef2d02221a60b05fcdd3a81dd67b22caac8ae49f`
+Đối chiếu mã trong working tree và kết quả kiểm thử ngày 29/12/2026. [Quy ước nguồn và phiên bản](00_PROJECT_OVERVIEW.md)
 
 [00](00_PROJECT_OVERVIEW.md) · [01](01_SYSTEM_ARCHITECTURE.md) · [02](02_TECHNOLOGY_STACK.md) · [03](03_CODEBASE_MAP.md) · **04** · [05](05_KNOWLEDGE_MAP.md) · [06](06_THESIS_READINESS.md) · [07](07_OPEN_QUESTIONS.md)
 
@@ -25,8 +25,8 @@ Nguồn chính gồm [kiosk/main.py](../../kiosk/main.py), [kiosk/ui/kiosk_app.p
 
 | ID và chức năng | Trạng thái · mức | Module, symbol và dependency | Giới hạn / chưa xác minh |
 |---|---|---|---|
-| A01 Khởi tạo phiên và xác định tòa | Nền · 0 | `KioskUI.__init__`, `resolve_hall_info`, Qt và DataManager | Mượn cần xác định được hall ID. |
-| A02 Xem camera và phát hiện mặt | UI · 0 | `CameraThread.run`, OpenCV, HOG, Qt signal | Có khung standby. Chưa thử CSI/USB thật. |
+| A01 Khởi tạo phiên và xác định tòa | Nền · 0 | `KioskUI.__init__`, `resolve_hall_info`, Qt và DataManager | Kiosk yêu cầu ID tòa khi mượn. API có thể suy ra từ thiết bị đầu tiên. |
+| A02 Xem camera và phát hiện mặt | UI · 0 | `CameraThread.run`, OpenCV, HOG, Qt signal | Khung hiển thị 480 × 360. Khi đọc frame thất bại, dùng ảnh `CAMERA STANDBY`. Chưa thử CSI/USB thật. |
 | A03 Trích và nhận diện | Nền · 0 | `face_encodings`, `FaceEngine.match_face`, NumPy | Ưu tiên nhóm ngoài demo, chọn mặt lớn nhất. Chưa đo sai số. |
 | A04 Tải, tái tạo và cập nhật kho vector | Nền · 0 | `load_known_teachers`, `rebuild_database`, `sync_with_backend`, `check_and_reload_if_updated`, API và NPZ | Cần thử xóa, khóa, mở lại và thay đổi đồng thời. |
 | A05 Quét lại mặt khi timeout, giữ danh sách thẻ | UI · 1 | `on_face_scan_failed`, `retry_face_only`, Qt | Cần thử đổi người giữa phiên. |
@@ -39,11 +39,11 @@ Nguồn chính gồm [kiosk/main.py](../../kiosk/main.py), [kiosk/ui/kiosk_app.p
 | A12 Cảnh báo trả thiếu và gửi xác nhận | UI · 0 | `submit_transaction`, QMessageBox, `_tx_worker`, DataManager | Phiếu đóng sau khi trả thành công, kể cả thiếu. |
 | A13 Hiển thị kết quả và hết hạn phiên | UI · 1 | `_on_tx_finished`, `_show_result_screen`, `on_session_timeout`, QTimer | Kết quả offline cần đối chiếu sau replay. |
 | A14 Vào chế độ quản lý theo thẻ | UI · 0 | `_enter_manager_mode`, `get_manager_by_rfid`, cache/API | Tài khoản phải active và mã tòa phù hợp. Cần thử thu hồi thẻ khi mất mạng. |
-| A15 Duyệt kho, lọc, sắp xếp và định vị bằng thẻ | UI · 1 | `load_equipment_list`, `on_rfid_scanned`, QTableWidget | Lọc theo tòa trên client khi có hall ID. |
+| A15 Duyệt kho, lọc, sắp xếp và định vị bằng thẻ | UI · 1 | `load_equipment_list`, `on_rfid_scanned`, QTableWidget | Thiếu hall ID thì trả danh sách rỗng. Tra thẻ trong các dòng đang hiển thị sau lọc. |
 | A16 Thêm thiết bị, gợi ý tên, gắn thẻ và phòng | UI · 1 | `_update_add_name_preview`, `save_new_equipment`, DataManager | Cần xác nhận xử lý tên và mã bị trùng khi nhiều máy cùng tạo. |
 | A17 Sửa và xóa thiết bị | UI · 1 | `save_edit_equipment`, `delete_selected_equipment`, SQLite/HTTP | Có thể bị từ chối lúc đồng bộ vì server có lịch sử. |
-| A18 Xem lịch sử tòa | UI · 1 | `load_manager_history`, `get_transactions` | Lọc tòa sau khi lấy tối đa 100 giao dịch toàn hệ thống. |
-| A19 Lọc và khắc phục sự cố | UI · 1 | `load_manager_incidents`, `resolve_selected_incident` → update | Danh sách kiosk dựa trên trạng thái damaged/lost hiện tại. Web đọc bảng incident. |
+| A18 Xem, tìm và sắp xếp lịch sử tòa | UI · 1 | `load_manager_history`, `get_transactions`, `_filter_history` | Lọc tòa sau khi lấy tối đa 100 giao dịch toàn hệ thống. |
+| A19 Lọc, sắp xếp và khắc phục sự cố | UI · 1 | `load_manager_incidents`, `_filter_incidents`, `resolve_selected_incident` → update | Danh sách kiosk dựa trên trạng thái damaged/lost hiện tại. Web đọc bảng incident. |
 
 ## B. Backend và nghiệp vụ dùng chung
 
@@ -67,7 +67,7 @@ Nguồn gồm [backend/src/main.ts](../../backend/src/main.ts), [backend/src/app
 | B14 Tạo thiết bị và chống trùng | API + UI · 0 | `create`, UUID do client cung cấp hoặc DB sinh, EPC và tòa | Có nhánh chọn tòa đầu theo code khi thiếu hall ID. |
 | B15 Đổi thông tin, trạng thái, bảo trì và xóa | API + UI · 0 | `update/remove`, khóa hàng, TransactionItem và EquipmentIncident | Chặn đổi trạng thái mượn thủ công, chặn xóa khi đang mượn hoặc có lịch sử. |
 | B16 Ghi và truy vấn sự cố chung hoặc từng thiết bị | API + UI · 0 | `findAllIncidents/findIncidentsByEquipment/update`, `processReturn` | Quản lý có thể tạo sự cố ngoài phiếu. Chuyển về available đóng các sự cố mở cùng thiết bị. |
-| B17 Quét PN532 từ web | API + UI · 1 | `scanRfidHardware`, execFile, binary C | Binary chạy vòng lặp. Cần kiểm chứng việc trả UID trước timeout, xem [06](06_THESIS_READINESS.md). |
+| B17 Quét PN532 từ web | API + UI · 1 | `scanHardware` → `scanRfidHardware`, execFile, binary C | Backend gọi `--once` trên máy chủ, chờ tối đa 15 giây. Cần thử khi cùng dùng đầu đọc, xem [06](06_THESIS_READINESS.md). |
 | B18 Tra phiếu theo ID, toàn bộ, active, active theo giáo viên | API + UI · 0 | `TransactionsService.findById/findAll/findAllActive/findActiveByTeacher` | `limit` tùy chọn 1–1000 với danh sách chung. Chưa thấy phân trang theo cursor. |
 | B19 Mượn đồng thời và chống gửi lặp | API + UI · 0 | `createBorrow`, BorrowDto, Teacher, Equipment, Transaction và TransactionItem | Khóa giáo viên, thiết bị, kiểm tra tòa và active. Cần phân biệt kiểm tra service với unique index của mã gửi. |
 | B20 Trả, đối soát, báo mất/hỏng, trả thiếu và quét nhầm | API + UI · 0 | `processReturn`, ReturnDto, Map/Set, DB transaction | `borrowRef` và tòa có thể vắng. Chi tiết từng item tại [01](01_SYSTEM_ARCHITECTURE.md). |
@@ -79,7 +79,7 @@ Nguồn tại [kiosk/core/data_manager.py](../../kiosk/core/data_manager.py), [k
 
 | ID và chức năng | Trạng thái · mức | Symbol và dependency | Giới hạn / chưa xác minh |
 |---|---|---|---|
-| C01 Phát hiện máy chủ và tình trạng mạng | Nền · 1 | `detect_backend_ip`, `check_health`, `try_rediscover_backend` | Dò cổng và kiểm tra HTTP khác với xác thực đúng backend. |
+| C01 Phát hiện máy chủ và tình trạng mạng | Nền · 1 | `detect_backend_ip`, `check_health`, `try_rediscover_backend` | Dò TCP cổng 3002 khi cần. Dò lại qua `/equipments` chỉ khi thiếu URL và IP cố định. |
 | C02 Khởi tạo SQLite và cache tra cứu | Nền · 0 | `_connect/_init_db`, `replace_*`, `get_*`, WAL | Cache rỗng ở lần khởi động đầu cần thử. |
 | C03 Chọn local và hiển thị trạng thái | UI + Nền · 0 | `should_use_local_store`, `get_status_snapshot`, `update_status_badge` | Còn pending cũng dẫn đến dùng local. |
 | C04 Ghi mượn offline | Nền · 0 | `record_offline_borrow` → cache kho, phiếu, lịch sử, queue | Không giữ được khóa chung giữa các kiosk offline. |
@@ -94,7 +94,7 @@ Nguồn tại [web_admin/index.html](../../web_admin/index.html). Tất cả han
 
 | ID và mục đích | Trạng thái · mức | Symbol và dependency | Giới hạn / chưa xác minh |
 |---|---|---|---|
-| D01 Cấu hình URL, nhập khóa, kiểm tra và chuyển tab | UI · 1 | `apiFetch/connectAdmin/checkHealth/switchTab`, fetch | Web kiểm tra qua teachers. Kiosk dùng health. |
+| D01 Cấu hình URL, nhập khóa, kiểm tra và chuyển tab | UI · 1 | `apiFetch/connectAdmin/checkHealth/switchTab`, fetch | Web kiểm tra `/teachers`, báo kiểm tra khóa khi gặp 401. Kiosk dùng `/health`. |
 | D02 Danh sách, lọc, sắp xếp giáo viên và xem đang mượn | UI · 1 | `renderTeachers/filterTeachers`, B07 | Dựa trên dữ liệu của lần tải gần nhất. |
 | D03 Thêm giảng viên qua upload, kéo thả, webcam, chụp lại | UI · 0 | `setupPhotoDropzone/startWebcam/captureAndEnroll`, B11 | Cần kiểm tra quyền camera của trình duyệt. |
 | D04 Khóa, mở khóa, xác nhận xóa giảng viên | UI · 1 | `handleToggleTeacherStatus/handleDeleteTeacher`, B09 | Kết quả có thể là deactivated. |
@@ -105,14 +105,14 @@ Nguồn tại [web_admin/index.html](../../web_admin/index.html). Tất cả han
 | D09 Cảnh báo quá hạn | UI · 1 | `isTransactionOverdue`, Date, localStorage | Phiếu active có tuổi vượt ngưỡng, mặc định 4 giờ theo trình duyệt. |
 | D10 KPI, top 5 thiết bị sự cố và giáo viên mượn | UI · 1 | `loadReports/renderReportsKpis/renderTopTables`, Promise.all | Đếm sự cố theo thiết bị, loại phiếu hủy khỏi xếp hạng mượn. Cần thống nhất kỳ báo cáo. |
 | D11 Lọc sự cố và ghi nhận khắc phục | UI · 1 | `filterIncidents/resolveIncidentFromWeb` → PATCH thiết bị | Phạm vi đóng theo thiết bị. |
-| D12 Xuất ba CSV | UI · 1 | `exportEquipmentsCsv/exportTransactionsCsv/exportIncidentsCsv` → `csvCell/exportCsv` | Dùng mảng cache, cần xác nhận kỳ vọng xuất theo bộ lọc. |
+| D12 Xuất ba CSV | UI · 1 | `exportEquipmentsCsv/exportTransactionsCsv/exportIncidentsCsv` → `csvCell/exportCsv` | Xuất toàn bộ mảng cache tương ứng, tải lại nếu rỗng. Bộ lọc giao diện không giới hạn dòng xuất. |
 
 ## E. Lệnh, thử nghiệm và mã chưa xác định caller
 
 | ID và mục đích | Trạng thái · mức | File, symbol và dependency | Giới hạn / chưa xác minh |
 |---|---|---|---|
-| E01 Chuẩn bị môi trường, mở giao diện | Lệnh · 2 | [scripts/setup_local.sh](../../scripts/setup_local.sh), [scripts/open_admin.sh](../../scripts/open_admin.sh), pip/npm/make và launcher hệ điều hành | Cần xác nhận phiên bản trên Jetson. |
-| E02 Chuyển mã, khởi động Jetson | Lệnh · 1 | [scripts/sync_and_run.sh](../../scripts/sync_and_run.sh), [scripts/start_kiosk_jetson.sh](../../scripts/start_kiosk_jetson.sh), SSH, rsync, Bash | Không chuyển dữ liệu kiosk theo mặc định. |
+| E01 Chuẩn bị môi trường, mở giao diện | Lệnh · 2 | [scripts/setup_local.sh](../../scripts/setup_local.sh), [scripts/open_admin.sh](../../scripts/open_admin.sh), pip/npm/make và Python HTTP server và trình duyệt | Web Admin dùng 8081, API mặc định dùng 3002. |
+| E02 Chuyển mã, khởi động Jetson | Lệnh · 1 | [scripts/sync_and_run.sh](../../scripts/sync_and_run.sh), [scripts/start_kiosk_jetson.sh](../../scripts/start_kiosk_jetson.sh), SSH, rsync, Bash | Loại `kiosk/data/` và các file môi trường backend trừ `.env.example`. Launcher đọc `runtime.env` trên máy đích. |
 | E03 Tạo schema và seed | Lệnh · 1 | [backend/src/data-source.ts](../../backend/src/data-source.ts), [backend/src/database/seed.ts](../../backend/src/database/seed.ts), [backend/package.json](../../backend/package.json), TypeORM CLI | Seed tự bật synchronize. Migration ban đầu cần đối chiếu DB cũ. |
 | E04 CRUD giảng viên, chụp lại mặt | Lệnh · 1 | [scripts/manage_teachers.sh](../../scripts/manage_teachers.sh), [kiosk/cli/scan_face_teacher.py](../../kiosk/cli/scan_face_teacher.py), curl/jq và camera | Đường dẫn vector phụ thuộc máy lưu file. |
 | E05 CRUD kho, quét hoặc sinh EPC | Lệnh · 1 | [scripts/manage_equipments.sh](../../scripts/manage_equipments.sh), [kiosk/cli/scan_rfid_equipment.py](../../kiosk/cli/scan_rfid_equipment.py), urllib và C | `check_epc_exists` trả None với nhiều lỗi. Chưa thấy helper gửi khóa như shell. |
@@ -131,7 +131,7 @@ Nguồn tại [web_admin/index.html](../../web_admin/index.html). Tất cả han
 | E18 Helper hàng đợi và quét đơn | Rời · 2 | [enqueue, get_conflicts](../../kiosk/core/offline_store.py), [trigger_sync_now](../../kiosk/core/data_manager.py), [scan_single_tag](../../kiosk/iot/rfid_service.py) | Có định nghĩa, chưa tìm được lời gọi trực tiếp trong luồng chính. Các hàm record tự ghi queue. |
 | E19 Wrapper HTTP bổ sung | Rời · 3 | [enroll_teacher_web, get_teacher_stats, get_teacher_by_id, set_teacher_status, update_teacher_embedding](../../kiosk/core/api_client.py) | API có thể được gọi bằng JS hoặc shell độc lập với wrapper Python. |
 
-**C — Vòng đời mã.** Các file có thay đổi trong Git là công việc chưa commit. Không suy ra trạng thái đang phát triển, đã bỏ hoặc đã triển khai ngoài thực tế chỉ từ Git. `backend/src/app.service.ts` đã bị xóa ở working tree.
+**X — Phạm vi kiểm kê.** Danh sách dựa trên mã tại [00](00_PROJECT_OVERVIEW.md). Đối chiếu 56 bộ phương thức, đường dẫn và handler ở phụ lục với 8 controller cho kết quả trùng khớp. Trạng thái triển khai cần xác nhận trên máy đích.
 
 ## F. Phụ lục route
 

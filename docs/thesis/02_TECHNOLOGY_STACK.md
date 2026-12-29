@@ -1,8 +1,8 @@
 # Công nghệ, dependency và môi trường triển khai
 
-**Edge Kiosk · Phase 01 · 28/12/2026**
-Branch `refactor/restructure-kiosk` · HEAD `713105c7699e3c2d9d495b0380d7b3a13e41b26f`
-Khảo sát tĩnh mã và cấu hình trong working tree có thay đổi chưa commit. [Quy ước nguồn và phiên bản](00_PROJECT_OVERVIEW.md)
+**Edge Kiosk · Phase 01 · Cập nhật 29/12/2026**
+Branch `refactor/restructure-kiosk` · HEAD `ef2d02221a60b05fcdd3a81dd67b22caac8ae49f`
+Đối chiếu mã trong working tree và kết quả kiểm thử ngày 29/12/2026. [Quy ước nguồn và phiên bản](00_PROJECT_OVERVIEW.md)
 
 [00](00_PROJECT_OVERVIEW.md) · [01](01_SYSTEM_ARCHITECTURE.md) · **02** · [03](03_CODEBASE_MAP.md) · [04](04_FUNCTIONAL_INVENTORY.md) · [05](05_KNOWLEDGE_MAP.md) · [06](06_THESIS_READINESS.md) · [07](07_OPEN_QUESTIONS.md)
 
@@ -12,7 +12,7 @@ Khảo sát tĩnh mã và cấu hình trong working tree có thay đổi chưa c
 
 | Thành phần | Phiên bản trong lockfile | Cách dùng và nguồn |
 |---|---|---|
-| TypeScript, Node.js | `typescript` 6.0.3, chưa xác nhận Node runtime | ESM, `nodenext`, ES2023, decorator metadata, `strict` và tắt `strictPropertyInitialization`. `nest build` xuất `dist`, `start:prod` gọi `node dist/main`. [backend/tsconfig.json](../../backend/tsconfig.json), [backend/tsconfig.build.json](../../backend/tsconfig.build.json) |
+| TypeScript, Node.js | `typescript` 6.0.3 | Máy kiểm thử dùng Node.js 24.24.0. ESM, `nodenext`, ES2023, decorator metadata, `strict` và tắt `strictPropertyInitialization`. `nest build` xuất `dist`, `start:prod` gọi `node dist/main`. [backend/tsconfig.json](../../backend/tsconfig.json), [backend/tsconfig.build.json](../../backend/tsconfig.build.json) |
 | NestJS và Express | `@nestjs/core` 12.2.0, `@nestjs/platform-express` 12.2.0, `express` 5.3.0 | DI, module, controller, body parser JSON và URL-encoded giới hạn 25 MB. `express` được import trực tiếp, hiện diện trong lockfile qua cây dependency. [backend/src/main.ts](../../backend/src/main.ts) |
 | Config | `@nestjs/config` 12.0.1, `dotenv` 18.0.9 | `ConfigModule.forRoot`, `registerAs`, cấu hình DB riêng cho app và CLI. [backend/src/config/database.config.ts](../../backend/src/config/database.config.ts), [backend/src/data-source.ts](../../backend/src/data-source.ts) |
 | Persistence | `@nestjs/typeorm` 12.0.2, `typeorm` 1.1.2, `pg` 8.23.1 | Repository, relation, transaction, pessimistic lock, migration. `pg` là driver. Phiên bản PostgreSQL của máy đích cần kiểm chứng. [backend/src/app.module.ts](../../backend/src/app.module.ts), [backend/src/transactions/transactions.service.ts](../../backend/src/transactions/transactions.service.ts) |
@@ -32,7 +32,7 @@ Khảo sát tĩnh mã và cấu hình trong working tree có thay đổi chưa c
 | Thư viện chuẩn | `sqlite3`, `threading`, `uuid`, `subprocess`, `urllib.request` | [kiosk/core/offline_store.py](../../kiosk/core/offline_store.py), [kiosk/core/data_manager.py](../../kiosk/core/data_manager.py), [tools/admin/set_master_key.py](../../tools/admin/set_master_key.py) |
 | Đường đọc PN532 dự phòng | `board`, `busio` và `adafruit_pn532.i2c` được import có điều kiện. Các module này chưa được liệt kê trực tiếp trong requirements. | [kiosk/iot/rfid_service.py](../../kiosk/iot/rfid_service.py) |
 
-[pyrightconfig.json](../../pyrightconfig.json) đặt đích phân tích Python 3.12. [scripts/setup_local.sh](../../scripts/setup_local.sh) tìm `python3` và gợi ý Python 3.10+ nếu thiếu. Phiên bản interpreter thực tế và tính tương thích trên Jetson cần xác minh trên máy đích.
+[pyrightconfig.json](../../pyrightconfig.json) đặt đích phân tích Python 3.12. [scripts/setup_local.sh](../../scripts/setup_local.sh) tìm `python3` và gợi ý Python 3.10+ nếu thiếu. Máy kiểm thử dùng Python 3.12.9. Phiên bản và tính tương thích trên Jetson cần xác minh trên máy đích.
 
 ## 3. Cấu hình kỹ thuật cần giải thích đúng
 
@@ -48,10 +48,13 @@ Khảo sát tĩnh mã và cấu hình trong working tree có thay đổi chưa c
 
 ## 4. Trình duyệt, công cụ và cấu hình vận hành
 
+- [open_admin.sh](../../scripts/open_admin.sh) kiểm tra `http://localhost:8081/` và khởi chạy Python `http.server` trên `0.0.0.0:8081` khi không kết nối được. Trang dùng `location.hostname` để đặt URL API mặc định `http://<hostname>:3002/api`. Khi mở trực tiếp file HTML, giá trị ban đầu là `http://localhost:3002/api`.
 - Web Admin là một tài liệu HTML với CSS/JavaScript nội tuyến. `fetch`, `Headers`, `FileReader`, canvas, `getUserMedia`, Web Audio, `localStorage` và `Blob` đảm nhiệm mạng, ảnh, tiếng báo, cài đặt quá hạn và CSV. Chưa thấy bước build frontend riêng. [web_admin/index.html](../../web_admin/index.html)
-- Backend đọc biến môi trường về địa chỉ, cổng, PostgreSQL, CORS và khóa dùng chung. `NODE_ENV` khác production bật synchronize theo `AppModule`. Production chỉ bật khi cờ đồng bộ được đặt tường minh. `data-source.ts` tắt synchronize, `seed.ts` tự bật. Migration `InitialSchema1798416000000` chứa lệnh tạo bảng và enum. Khả năng nâng cấp DB cũ chưa xác minh. [backend/src/app.module.ts](../../backend/src/app.module.ts), [backend/src/data-source.ts](../../backend/src/data-source.ts), [backend/src/database/seed.ts](../../backend/src/database/seed.ts), [backend/src/database/migrations/1798416000000-InitialSchema.ts](../../backend/src/database/migrations/1798416000000-InitialSchema.ts)
-- Kiosk lấy URL, mã giảng đường, camera và tham số từ môi trường. `detect_backend_ip` và `try_rediscover_backend` có nhánh dò máy chủ. Khi đặt URL tường minh hoặc session có khóa, hàm dò lại trả về sớm. Mặc định mã kiosk là `D9`, seed tạo `GDA`, `GDB` và `GDC`. [kiosk/core/config.py](../../kiosk/core/config.py), [kiosk/core/api_client.py](../../kiosk/core/api_client.py), [backend/src/database/seed.ts](../../backend/src/database/seed.ts)
-- Bash dùng SSH/rsync, make và trình biên dịch C, curl/jq cho quản trị. `sync_and_run.sh` loại `data/` khi chuyển kiosk và bỏ qua file môi trường backend. `start_kiosk_jetson.sh` kiểm tra quyền I2C, dùng flock nếu có và có nhánh khởi động backend dev. Việc có script chưa xác nhận cấu hình dịch vụ đang chạy. [scripts/sync_and_run.sh](../../scripts/sync_and_run.sh), [scripts/start_kiosk_jetson.sh](../../scripts/start_kiosk_jetson.sh), [scripts/manage_equipments.sh](../../scripts/manage_equipments.sh), [kiosk/iot/Makefile](../../kiosk/iot/Makefile)
+- Backend dùng `HOST` mặc định `0.0.0.0`, `PORT` mặc định `3002` và prefix `/api`. Cấu hình PostgreSQL, CORS và khóa dùng chung lấy từ môi trường. `NODE_ENV` khác production bật synchronize theo `AppModule`. Production chỉ bật khi cờ đồng bộ được đặt tường minh. `data-source.ts` tắt synchronize, tìm entity theo `./**/*.entity.js` tương đối với module đã build và migration theo `dist/database/migrations/*.js` tương đối với thư mục chạy CLI. File `seed.ts` tự bật. Migration `InitialSchema1798416000000` chứa lệnh tạo bảng và enum. Khả năng nâng cấp DB cũ chưa xác minh. [main.ts](../../backend/src/main.ts), [backend/src/app.module.ts](../../backend/src/app.module.ts), [backend/src/data-source.ts](../../backend/src/data-source.ts), [backend/src/database/seed.ts](../../backend/src/database/seed.ts), [backend/src/database/migrations/1798416000000-InitialSchema.ts](../../backend/src/database/migrations/1798416000000-InitialSchema.ts)
+- Kiosk ưu tiên `KIOSK_BACKEND_URL`. Nếu thiếu, dùng `DEFAULT_BACKEND_IP` hoặc `detect_backend_ip` rồi ghép cổng 3002 và `/api`. Máy ngoài Jetson dùng loopback. Trên Jetson, hàm thử danh sách IP có sẵn và các địa chỉ từ `ip neigh`, chọn cổng TCP mở đầu tiên hoặc quay về IP dự phòng. [config.py](../../kiosk/core/config.py)
+- `KioskAPIClient` dùng `requests.Session` và thêm `X-Kiosk-Key` nếu có `KIOSK_API_KEY`. Timeout mặc định là 1,5 giây kết nối và 5 giây đọc. `check_health` dùng riêng 1 giây và 1,5 giây. `try_rediscover_backend` bỏ qua dò lại khi có URL hoặc IP cố định. Nếu chỉ đặt khóa, request thử `/equipments` vẫn mang khóa của session. [api_client.py](../../kiosk/core/api_client.py)
+- Mã tòa mặc định là `D9`. Seed tạo `GDA`, `GDB` và `GDC`. Đối chiếu `KIOSK_HALL_CODE` với dữ liệu của máy chủ thực tế. [config.py](../../kiosk/core/config.py), [seed.ts](../../backend/src/database/seed.ts)
+- Bash dùng SSH/rsync, make và trình biên dịch C, curl/jq cho quản trị. `sync_and_run.sh` loại `data/` khi chuyển kiosk và bỏ qua file môi trường backend trừ `.env.example`. Script chuyển cả `web_admin/`. `start_kiosk_jetson.sh` nạp `${XDG_CONFIG_HOME:-$HOME/.config}/edge-kiosk/runtime.env` nếu đọc được, biên dịch driver, kiểm tra quyền I2C, dùng flock nếu có và có nhánh khởi động backend dev. Việc có script chưa xác nhận cấu hình dịch vụ đang chạy. [scripts/sync_and_run.sh](../../scripts/sync_and_run.sh), [scripts/start_kiosk_jetson.sh](../../scripts/start_kiosk_jetson.sh), [scripts/manage_equipments.sh](../../scripts/manage_equipments.sh), [kiosk/iot/Makefile](../../kiosk/iot/Makefile)
 - `extract_celeba_db.py` gọi Docker và psql trong công cụ tạo dữ liệu. **C** — Chưa có căn cứ cho việc mọi thành phần được triển khai bằng container. [tools/benchmark/extract_celeba_db.py](../../tools/benchmark/extract_celeba_db.py)
 
 Khi thu bằng chứng máy thật, chỉ ghi phiên bản và đặc tính cần thiết, trạng thái bật/tắt các chế độ và sơ đồ vai trò máy. Ẩn thông tin nhận dạng, địa chỉ riêng và giá trị xác thực.
