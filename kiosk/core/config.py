@@ -33,7 +33,7 @@ def detect_backend_ip():
         try:
             sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             sock.settimeout(0.15)
-            if sock.connect_ex((candidate, 3000)) == 0:
+            if sock.connect_ex((candidate, 3002)) == 0:
                 sock.close()
                 return candidate
             sock.close()
@@ -44,7 +44,7 @@ def detect_backend_ip():
 BACKEND_URL = os.environ.get("KIOSK_BACKEND_URL", "").rstrip("/")
 if not BACKEND_URL:
     backend_ip = os.environ.get("DEFAULT_BACKEND_IP") or detect_backend_ip()
-    BACKEND_URL = f"http://{backend_ip}:3000/api"
+    BACKEND_URL = f"http://{backend_ip}:3002/api"
 REQUEST_TIMEOUT = 5.0  # Giây (tránh treo giao diện)
 
 # Cấu hình AI Face Recognition (Tối ưu hóa CPU/GPU Jetson Nano)

@@ -3,892 +3,220 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Admin Portal — Quản Trị Hệ Thống Kiosk Mượn Trả Thiết Bị</title>
+  <title>Admin Portal — Quản trị thiết bị giảng đường Mượn Trả Thiết Bị</title>
   <style>
     :root {
-      --bg-primary: #0b1120;
-      --bg-secondary: #172236;
-      --bg-card: #172236;
-      --bg-input: #0b1120;
-      --border-color: #2e3e56;
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-      --accent-blue: #38bdf8;
-      --accent-blue-hover: #0284c7;
-      --accent-green: #10b981;
-      --accent-green-hover: #059669;
-      --accent-red: #ef4444;
-      --accent-yellow: #f59e0b;
-      --radius: 12px;
+      --bg-primary: #f5f6f3;
+      --bg-input: #fff;
+      --border-color: #dce2de;
+      --text-main: #1c303b;
+      --text-muted: #566871;
+      --accent-blue: #175b57;
+      --accent-green: #22674f;
+      --accent-red: #a33837;
+      --accent-yellow: #865819;
+      --radius: 8px;
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    }
-
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background-color: var(--bg-primary);
+      font: 14px/1.5 "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg-primary);
       color: var(--text-main);
-      padding: 24px;
-      min-height: 100vh;
+      padding: 28px clamp(16px, 4vw, 64px);
     }
-
-    .container {
-      max-width: 1200px;
-      margin: 0 auto;
-    }
-
-    /* Header */
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding-bottom: 20px;
-      margin-bottom: 24px;
-      border-bottom: 1px solid var(--border-color);
-      flex-wrap: wrap;
-      gap: 16px;
-    }
-
-    .logo-area h1 {
-      font-size: 24px;
-      font-weight: 700;
-      color: var(--accent-blue);
-      letter-spacing: -0.5px;
-    }
-
-    .logo-area p {
-      font-size: 13px;
-      color: var(--text-muted);
-      margin-top: 4px;
-    }
-
-    .config-box {
+    .container { max-width: 1440px; margin: auto; }
+    header, .config-box, .tabs, .card-title, .toolbar, .modal-header, .modal-actions,
+    .modal-stepper, .step-item, .quick-tags, .camera-fallback-bar {
       display: flex;
       align-items: center;
       gap: 10px;
-      background: var(--bg-secondary);
-      padding: 8px 14px;
-      border-radius: var(--radius);
-      border: 1px solid var(--border-color);
-    }
-
-    .config-box label {
-      font-size: 12px;
-      color: var(--text-muted);
-      font-weight: 600;
-    }
-
-    .config-box input {
-      background: var(--bg-input);
-      border: 1px solid var(--border-color);
-      color: var(--text-main);
-      padding: 6px 10px;
-      border-radius: 6px;
-      font-size: 13px;
-      width: 210px;
-    }
-
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 4px 10px;
-      border-radius: 20px;
-      background: #450a0a;
-      color: #f87171;
-      border: 1px solid #7f1d1d;
-    }
-
-    .status-badge.connected {
-      background: #064e3b;
-      color: #34d399;
-      border-color: #059669;
-    }
-
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: currentColor;
-    }
-
-    /* Tabs */
-    .tabs {
-      display: flex;
-      gap: 10px;
-      margin-bottom: 24px;
       flex-wrap: wrap;
     }
-
+    header, .card-title, .modal-header { justify-content: space-between; }
+    header { gap: 18px; margin-bottom: 24px; }
+    h1 { font-size: 26px; font-weight: 650; letter-spacing: -.6px; }
+    .logo-area p, .config-box, .form-group label { color: var(--text-muted); font-size: 13px; }
+    .config-box input { width: 220px; max-width: 100%; }
+    .status-badge { font-weight: 600; color: var(--accent-red); }
+    .status-badge.connected { color: var(--accent-green); }
+    .tabs { gap: 28px; border-bottom: 1px solid #cbd4cf; margin-bottom: 22px; }
     .tab-btn {
-      background: var(--bg-secondary);
-      border: 1px solid var(--border-color);
+      background: transparent;
+      border: 0;
+      border-bottom: 3px solid transparent;
+      padding: 10px 0 12px;
+      margin-bottom: -1px;
       color: var(--text-muted);
-      padding: 12px 22px;
-      border-radius: var(--radius);
-      font-size: 14px;
       font-weight: 600;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      display: flex;
-      align-items: center;
-      gap: 8px;
     }
-
-    .tab-btn:hover {
-      color: var(--text-main);
-      background: #23334d;
-    }
-
-    .tab-btn.active {
-      background: var(--accent-blue);
-      color: #04101f;
-      border-color: var(--accent-blue);
-    }
-
-    /* Tab Contents */
-    .tab-content {
-      display: none;
-      animation: fadeIn 0.2s ease;
-    }
-
-    .tab-content.active {
-      display: block;
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(4px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    /* Layout Grid */
-    .grid {
-      display: grid;
-      grid-template-columns: 360px 1fr;
-      gap: 24px;
-    }
-
-    @media (max-width: 960px) {
-      .grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    /* Cards */
-    .card {
-      background: var(--bg-card);
+    .tab-btn:hover, .tab-btn.active { color: var(--accent-blue); }
+    .tab-btn.active { border-color: var(--accent-blue); }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .card, .modal-card {
+      background: white;
       border: 1px solid var(--border-color);
       border-radius: var(--radius);
-      padding: 24px;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+      box-shadow: 0 3px 12px rgb(28 48 59 / 4%);
     }
-
-    .card-title {
-      font-size: 18px;
-      font-weight: 700;
-      margin-bottom: 16px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
+    .card { padding: 24px; }
+    .card-title { font-size: 20px; font-weight: 600; margin-bottom: 18px; }
+    .badge-count { font-size: 13px; font-weight: 500; color: var(--text-muted); }
+    .toolbar { width: 100%; font-size: 13px; }
+    .toolbar input[type="text"] { flex: 1 1 220px; min-width: 0; }
+    .toolbar select { max-width: 100%; }
+    .toolbar .btn-primary { margin-left: auto; }
+    .toolbar .btn, .toolbar select, .toolbar input[type="text"] { min-height: 39px; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button, .tag-chip { cursor: pointer; }
+    input:not([type="radio"]):not([type="checkbox"]), textarea, select {
+      background: white;
+      border: 1px solid #cbd5d1;
+      border-radius: 5px;
+      padding: 8px 11px;
+      font-size: 14px;
     }
-
-    .badge-count {
-      font-size: 12px;
-      background: var(--bg-input);
-      color: var(--accent-blue);
-      padding: 3px 10px;
-      border-radius: 12px;
-      border: 1px solid var(--border-color);
+    input:focus, select:focus, textarea:focus, button:focus-visible {
+      outline: 2px solid #42847b;
+      outline-offset: 2px;
     }
-
-    /* Form Styles */
-    .form-group {
-      margin-bottom: 16px;
-    }
-
-    .form-group label {
-      display: block;
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; margin-bottom: 6px; font-weight: 600; }
+    .form-group input:not([type="radio"]), .form-group select, .form-group textarea { width: 100%; }
+    textarea { resize: vertical; }
+    .quick-tags { margin-top: 8px; gap: 6px; }
+    .tag-chip, .btn, .btn-sm, .modal-close {
+      border: 1px solid #cbd5d1;
+      border-radius: 5px;
+      padding: 8px 14px;
+      background: white;
+      color: var(--text-main);
       font-size: 13px;
       font-weight: 600;
-      color: var(--text-muted);
-      margin-bottom: 6px;
     }
-
-    .form-group input,
-    .form-group select,
-    .form-group textarea {
-      width: 100%;
-      background: var(--bg-input);
-      border: 1px solid var(--border-color);
-      color: var(--text-main);
-      padding: 10px 14px;
-      border-radius: 8px;
-      font-size: 14px;
-      outline: none;
-      transition: border-color 0.2s ease;
-    }
-
-    .form-group input:focus,
-    .form-group select:focus,
-    .form-group textarea:focus {
-      border-color: var(--accent-blue);
-    }
-
-    .form-group textarea {
-      resize: vertical;
-      min-height: 70px;
-    }
-
-    .quick-tags {
-      display: flex;
-      gap: 6px;
-      margin-top: 6px;
-      flex-wrap: wrap;
-    }
-
-    .tag-chip {
-      font-size: 11px;
-      background: var(--bg-input);
-      color: var(--text-muted);
-      padding: 3px 8px;
-      border-radius: 4px;
-      border: 1px solid var(--border-color);
-      cursor: pointer;
-    }
-
-    .tag-chip:hover {
-      color: var(--accent-blue);
-      border-color: var(--accent-blue);
-    }
-
-    /* Buttons */
-    .btn {
-      width: 100%;
-      padding: 11px 16px;
-      font-size: 14px;
-      font-weight: 600;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      display: inline-flex;
-      justify-content: center;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .btn-primary {
-      background: var(--accent-blue);
-      color: #04101f;
-    }
-    .btn-primary:hover {
-      background: var(--accent-blue-hover);
-    }
-
-    .btn-success {
-      background: var(--accent-green);
-      color: #ffffff;
-    }
-    .btn-success:hover {
-      background: var(--accent-green-hover);
-    }
-
-    .btn-warning {
-      background: var(--accent-yellow);
-      color: #0f172a;
-    }
-
-    .btn-secondary {
-      background: #29384f;
-      color: var(--text-main);
-      width: auto;
-      padding: 7px 14px;
-      font-size: 13px;
-    }
-    .btn-secondary:hover {
-      background: #384a66;
-    }
-
-    /* Table Styles */
-    .table-responsive {
-      overflow-x: auto;
-      margin-top: 10px;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-
+    .btn-sm, .tag-chip, .modal-close { font-size: 12px; padding: 5px 10px; }
+    .btn:hover, .btn-sm:hover, .tag-chip:hover, .modal-close:hover { background: #eef3f0; }
+    .btn-primary, .btn-success { background: #175b57; border-color: #175b57; color: white; }
+    .btn-primary:hover, .btn-success:hover { background: #104541; }
+    .btn-warning { color: var(--accent-yellow); }
+    .btn-delete { color: var(--accent-red); border-color: #e3cac5; }
+    .btn-delete:hover { background: #fff3ef; }
+    .btn-edit, .btn-resolve { color: var(--accent-blue); }
+    button:disabled { opacity: .5; cursor: default; }
+    .table-responsive { overflow: auto; margin-top: 12px; max-height: 68vh; }
+    table { width: 100%; border-spacing: 0; font-size: 14px; }
+    th, td { padding: 13px 12px; text-align: left; border-bottom: 1px solid #e6ebe8; }
     th {
-      text-align: left;
-      padding: 10px 12px;
-      background: #111a2a;
-      color: var(--text-muted);
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #f2f5f3;
+      color: #485c64;
+      font-size: 13px;
       font-weight: 600;
-      border-bottom: 1px solid var(--border-color);
+      white-space: nowrap;
     }
-
-    td {
-      padding: 12px;
-      border-bottom: 1px solid #1f2c42;
-      color: var(--text-main);
-      vertical-align: middle;
-    }
-
-    tr:hover td {
-      background: #1e2c44;
-    }
-
+    tr:hover td { background: #f7faf8; }
+    td strong { font-weight: 600; }
+    .code-tag { font: 13px ui-monospace, monospace; color: #455c66; white-space: nowrap; }
     .status-pill {
       display: inline-block;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 6px;
-      text-transform: uppercase;
-    }
-
-    .pill-available {
-      background: #064e3b;
-      color: #34d399;
-    }
-    .pill-borrowed {
-      background: #451a03;
-      color: #fbbf24;
-    }
-    .pill-active {
-      background: #064e3b;
-      color: #34d399;
-    }
-    .pill-inactive {
-      background: #450a0a;
-      color: #f87171;
-    }
-    .pill-emb-yes {
-      background: #064e3b;
-      color: #34d399;
-      border: 1px solid #059669;
-    }
-    .pill-emb-no {
-      background: #451a03;
-      color: #fbbf24;
-      border: 1px solid #d97706;
-    }
-
-    .avatar-mini {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      object-fit: cover;
-      border: 2px solid var(--accent-blue);
-      cursor: pointer;
-      vertical-align: middle;
-      background: #172033;
-    }
-
-    .avatar-placeholder {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      background: #243044;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 15px;
-      color: var(--text-muted);
-      border: 1px solid var(--border-color);
-      vertical-align: middle;
-    }
-
-    .btn-sm {
-      padding: 4px 8px;
-      font-size: 11px;
+      padding: 3px 9px;
       border-radius: 4px;
-      cursor: pointer;
-      border: 1px solid var(--border-color);
-      transition: all 0.2s ease;
-    }
-
-    .btn-toggle {
-      background: #1e3a5f;
-      color: #38bdf8;
-    }
-    .btn-toggle:hover {
-      background: #2563eb;
-      color: #fff;
-    }
-
-    .btn-delete {
-      background: #450a0a;
-      color: #f87171;
-      margin-left: 4px;
-    }
-    .btn-delete:hover {
-      background: #b91c1c;
-      color: #fff;
-    }
-
-    .code-tag {
-      font-family: monospace;
+      font-size: 12px;
       font-weight: 600;
-      background: var(--bg-input);
-      padding: 2px 6px;
-      border-radius: 4px;
-      border: 1px solid var(--border-color);
-      color: #38bdf8;
+      white-space: nowrap;
     }
-
-    /* Modal Styles */
+    .pill-available, .pill-active { background: #e8f3ed; color: var(--accent-green); }
+    .pill-borrowed { background: #fcf3df; color: var(--accent-yellow); }
+    .pill-inactive, .pill-overdue { background: #fbecea; color: var(--accent-red); }
     .modal-overlay {
       position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: rgba(11, 17, 32, 0.85);
-      backdrop-filter: blur(5px);
+      inset: 0;
+      background: rgb(20 37 44 / 42%);
       z-index: 1000;
       display: flex;
-      justify-content: center;
       align-items: center;
+      justify-content: center;
       padding: 16px;
-      animation: fadeIn 0.2s ease;
     }
-
-    .modal-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius);
-      width: 100%;
-      max-width: 600px;
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
-      overflow: hidden;
-      animation: slideUp 0.25s ease;
-    }
-
-    @keyframes slideUp {
-      from { transform: translateY(20px); opacity: 0; }
-      to { transform: translateY(0); opacity: 1; }
-    }
-
-    .modal-header {
-      padding: 18px 24px;
-      border-bottom: 1px solid var(--border-color);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: #131c2d;
-    }
-
-    .modal-header h3 {
-      font-size: 17px;
-      font-weight: 700;
-      color: var(--accent-blue);
-    }
-
-    .modal-close {
-      background: transparent;
-      border: none;
-      color: var(--text-muted);
-      font-size: 20px;
-      cursor: pointer;
-      line-height: 1;
-      padding: 4px;
-    }
-    .modal-close:hover {
-      color: var(--text-main);
-    }
-
-    /* Modal Stepper */
-    .modal-stepper {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 14px 24px;
-      background: #0f172a;
-      border-bottom: 1px solid var(--border-color);
-    }
-
-    .step-item {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-muted);
-    }
-
-    .step-num {
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      background: #243044;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 11px;
-      color: var(--text-muted);
-    }
-
-    .step-item.active {
-      color: var(--accent-blue);
-    }
-    .step-item.active .step-num {
-      background: var(--accent-blue);
-      color: #04101f;
-      font-weight: 700;
-    }
-
-    .step-item.completed {
-      color: var(--accent-green);
-    }
-    .step-item.completed .step-num {
-      background: var(--accent-green);
-      color: #fff;
-    }
-
-    .step-line {
-      flex: 1;
-      height: 2px;
-      background: #243044;
-      margin: 0 10px;
-    }
-
-    .modal-step-body {
-      padding: 24px;
-    }
-
-    .modal-actions {
-      display: flex;
-      gap: 12px;
-      margin-top: 20px;
-      justify-content: flex-end;
-    }
-    .modal-actions .btn {
-      width: auto;
-      padding: 10px 20px;
-    }
-
-    /* Biometric Camera View */
-    .camera-box-container {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-
+    .modal-card { width: 100%; max-width: 620px; max-height: 95vh; overflow: auto; }
+    .modal-header, .modal-stepper { padding: 16px 24px; border-bottom: 1px solid var(--border-color); }
+    .modal-header h3 { font-size: 18px; font-weight: 600; }
+    .modal-stepper { background: #f6f8f6; font-size: 13px; color: var(--text-muted); }
+    .step-item.active, .step-item.completed { color: var(--accent-blue); font-weight: 600; }
+    .step-num { font-variant-numeric: tabular-nums; }
+    .step-line { flex: 1; height: 1px; background: var(--border-color); }
+    .modal-step-body { padding: 24px; }
+    .modal-actions { margin-top: 20px; justify-content: flex-end; }
+    .camera-box-container { display: flex; flex-direction: column; align-items: center; }
     .camera-view-wrapper {
       position: relative;
       width: 100%;
       max-width: 480px;
-      height: 360px;
-      background: #000;
-      border-radius: 12px;
+      aspect-ratio: 4 / 3;
+      background: #1c303b;
       overflow: hidden;
-      border: 2px solid #334155;
-      display: flex;
-      justify-content: center;
-      align-items: center;
+      border-radius: var(--radius);
     }
-
-    .camera-view-wrapper video,
-    .camera-view-wrapper img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      background: #0f172a;
-    }
-
-    .photo-upload-dropzone {
+    .camera-view-wrapper video, .camera-view-wrapper img { width: 100%; height: 100%; object-fit: contain; }
+    .photo-upload-dropzone, .face-guide-overlay {
       position: absolute;
       inset: 0;
       display: flex;
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      gap: 10px;
-      padding: 24px;
       text-align: center;
-      background: #f8fafc;
-      color: #1e293b;
-      border: 2px dashed #94a3b8;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: border-color 0.2s, background-color 0.2s;
     }
-
-    .photo-upload-dropzone:hover,
-    .photo-upload-dropzone.dragover {
-      background: #eff6ff;
-      border-color: #2563eb;
-    }
-
-    /* Biometric HUD Overlay */
-    .face-guide-overlay {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      pointer-events: none;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-    }
-
-    .hud-oval-guide {
-      width: 190px;
-      height: 250px;
-      border: 2px dashed rgba(56, 189, 248, 0.7);
-      border-radius: 50%;
-      box-shadow: 0 0 20px rgba(56, 189, 248, 0.25);
-    }
-
-    .hud-bracket {
-      position: absolute;
-      width: 28px;
-      height: 28px;
-      border-color: #38bdf8;
-      border-style: solid;
-    }
-    .hud-bracket.top-left { top: 16px; left: 16px; border-width: 3px 0 0 3px; }
-    .hud-bracket.top-right { top: 16px; right: 16px; border-width: 3px 3px 0 0; }
-    .hud-bracket.bottom-left { bottom: 16px; left: 16px; border-width: 0 0 3px 3px; }
-    .hud-bracket.bottom-right { bottom: 16px; right: 16px; border-width: 0 3px 3px 0; }
-
-    .hud-text {
-      position: absolute;
-      bottom: 12px;
-      font-size: 11px;
-      font-weight: 700;
-      color: #38bdf8;
-      letter-spacing: 1px;
-      background: rgba(15, 23, 42, 0.85);
-      padding: 3px 10px;
-      border-radius: 10px;
-      border: 1px solid rgba(56, 189, 248, 0.3);
-    }
-
-    .camera-status-text {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-top: 10px;
-      text-align: center;
-      min-height: 20px;
-    }
-
-    .camera-fallback-bar {
-      margin-top: 10px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    /* Toast Notification */
+    .photo-upload-dropzone { background: #f6f8f6; border: 1px dashed #899d97; padding: 18px; gap: 10px; cursor: pointer; }
+    .photo-upload-dropzone:hover, .photo-upload-dropzone.dragover { background: #ecf4ef; }
+    .face-guide-overlay { pointer-events: none; }
+    .hud-oval-guide { width: 40%; height: 70%; border: 2px dashed white; border-radius: 50%; }
+    .hud-text { position: absolute; bottom: 12px; color: white; background: #1c303b; padding: 4px 10px; font-size: 12px; }
+    .camera-status-text, .camera-fallback-bar { margin-top: 12px; font-size: 13px; text-align: center; color: var(--text-muted); }
     #toast {
       position: fixed;
       bottom: 24px;
       right: 24px;
+      max-width: calc(100% - 48px);
       padding: 12px 20px;
-      border-radius: 8px;
-      font-size: 14px;
-      font-weight: 600;
+      border-radius: 6px;
       display: none;
       z-index: 2000;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
-      animation: slideIn 0.3s ease;
+      color: white;
+      box-shadow: 0 4px 20px rgb(28 48 59 / 12%);
     }
-
-    @keyframes slideIn {
-      from { transform: translateX(50px); opacity: 0; }
-      to { transform: translateX(0); opacity: 1; }
-    }
-
-    .toast-success {
-      background: #059669;
-      color: #ffffff;
-    }
-
-    .toast-error {
-      background: #dc2626;
-      color: #ffffff;
-    }
-
-    /* RFID Scan Zone & Animations */
-    .rfid-scanner-zone {
-      background: radial-gradient(circle at center, #0f2744 0%, #0a1120 75%);
-      border: 2px dashed rgba(56, 189, 248, 0.4);
-      border-radius: 12px;
-      padding: 24px 20px;
-      text-align: center;
-      position: relative;
-      overflow: hidden;
-      margin-bottom: 16px;
-    }
-
-    .rfid-radar-wrapper {
-      position: relative;
-      width: 100px;
-      height: 100px;
-      margin: 0 auto 14px auto;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .rfid-radar-ring {
-      position: absolute;
-      width: 100%;
-      height: 100%;
-      border-radius: 50%;
-      border: 2px solid rgba(56, 189, 248, 0.6);
-      animation: rfidPulse 2.2s infinite cubic-bezier(0.215, 0.61, 0.355, 1);
-    }
-
-    .rfid-radar-ring:nth-child(2) {
-      animation-delay: 0.7s;
-    }
-
-    .rfid-radar-ring:nth-child(3) {
-      animation-delay: 1.4s;
-    }
-
-    @keyframes rfidPulse {
-      0% {
-        transform: scale(0.3);
-        opacity: 0.9;
-      }
-      80% {
-        transform: scale(1.3);
-        opacity: 0;
-      }
-      100% {
-        transform: scale(1.4);
-        opacity: 0;
-      }
-    }
-
-    .rfid-center-icon {
-      font-size: 38px;
-      z-index: 2;
-      animation: rfidFloat 2s ease-in-out infinite;
-      user-select: none;
-    }
-
-    @keyframes rfidFloat {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-4px); }
-    }
-
-    .rfid-detected-card {
-      background: #062b1e;
-      border: 1px solid #10b981;
-      border-radius: 8px;
-      padding: 14px 18px;
-      margin-top: 14px;
-      text-align: left;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      box-shadow: 0 0 15px rgba(16, 185, 129, 0.2);
-      animation: slideIn 0.25s ease;
-    }
-
-    .rfid-detected-card.error {
-      background: #2e0d13;
-      border-color: #ef4444;
-      box-shadow: 0 0 15px rgba(239, 68, 68, 0.2);
-    }
-
-    .btn-edit {
-      background: rgba(59, 130, 246, 0.16);
-      color: #60a5fa;
-      border: 1px solid rgba(59, 130, 246, 0.4);
-      padding: 5px 10px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 12px;
-      font-weight: 600;
-    }
-
-    .btn-edit:hover {
-      background: rgba(59, 130, 246, 0.3);
-    }
-
-    .btn-resolve {
-      background: rgba(16, 185, 129, 0.16);
-      color: #34d399;
-      border: 1px solid rgba(16, 185, 129, 0.4);
-      padding: 5px 10px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 12px;
-      font-weight: 600;
-    }
-
-    .btn-resolve:hover {
-      background: rgba(16, 185, 129, 0.3);
-    }
-
-    .pill-overdue {
-      background: rgba(239, 68, 68, 0.22);
-      color: #fecaca;
-      border: 1px solid rgba(239, 68, 68, 0.65);
-    }
-
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 14px;
-      margin-bottom: 18px;
-    }
-
-    .kpi-card {
-      background: #111a2e;
+    .toast-success { background: #175b57; }
+    .toast-error { background: #a33837; }
+    .rfid-scanner-zone, .rfid-detected-card, .kpi-card {
+      background: #f6f8f6;
       border: 1px solid var(--border-color);
-      border-radius: 10px;
-      padding: 16px;
+      border-radius: var(--radius);
+      padding: 18px;
     }
-
-    .kpi-label {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-bottom: 6px;
-      font-weight: 600;
-    }
-
-    .kpi-value {
-      font-size: 28px;
-      font-weight: 800;
-      color: #fff;
-      line-height: 1.1;
-    }
-
-    .kpi-sub {
-      margin-top: 8px;
-      font-size: 12px;
-      color: #cbd5e1;
-      line-height: 1.5;
-    }
-
-    .report-two-col {
+    .rfid-scanner-zone { text-align: center; }
+    .rfid-detected-card { margin-top: 14px; background: #e8f3ed; overflow-wrap: anywhere; }
+    .rfid-detected-card.error { background: #fbecea; }
+    .kpi-grid, .report-two-col {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
       gap: 16px;
-      margin-bottom: 18px;
+      margin-bottom: 20px;
+    }
+    .report-two-col { grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr)); }
+    .kpi-label, .kpi-sub { font-size: 13px; color: var(--text-muted); }
+    .kpi-value { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    @media (max-width: 680px) {
+      body { padding: 16px 12px; }
+      .card, .modal-step-body, .modal-header, .modal-stepper { padding: 14px; }
+      .tabs { gap: 4px 18px; }
+      .toolbar .btn-primary { margin-left: 0; }
+      .toolbar select { flex: 1 1 auto; }
+      .step-line { display: none; }
+      .step-item { font-size: 12px; }
+      .table-responsive { max-height: none; }
     }
   </style>
 </head>
@@ -898,16 +226,15 @@
     <!-- Header -->
     <header>
       <div class="logo-area">
-        <h1>⚙️ Quản Trị Hệ Thống Kiosk</h1>
-        <p>Quản lý Giáo viên, Thiết bị & Lịch sử Mượn/Trả — Đồng bộ trực tiếp PostgreSQL</p>
+        <h1>Quản trị thiết bị giảng đường</h1>
+        <p>Hệ thống mượn và trả thiết bị</p>
       </div>
 
       <div class="config-box">
-        <label for="backendUrl">Backend URL:</label>
-        <input type="text" id="backendUrl" value="http://localhost:3000/api">
+        <label for="backendUrl">Máy chủ</label>
+        <input type="text" id="backendUrl" value="http://localhost:3002/api">
         <div id="connStatus" class="status-badge">
-          <span class="status-dot"></span>
-          <span id="connText">Kiểm tra...</span>
+          <span id="connText">Đang kiểm tra</span>
         </div>
         <button class="btn btn-secondary" onclick="checkHealth()">Kiểm tra</button>
       </div>
@@ -916,16 +243,16 @@
     <!-- Tabs Navigation -->
     <div class="tabs">
       <button class="tab-btn active" onclick="switchTab('teachers')">
-        👨‍🏫 Quản Lý Giáo Viên
+        Giảng viên
       </button>
       <button class="tab-btn" onclick="switchTab('equipments')">
-        🏷️ Quản Lý Thiết Bị
+        Thiết bị
       </button>
       <button class="tab-btn" onclick="switchTab('transactions')">
-        📋 Lịch Sử Giao Dịch
+        Lịch sử mượn trả
       </button>
       <button class="tab-btn" onclick="switchTab('reports')">
-        📊 Thống Kê & Sự Cố
+        Thống kê và sự cố
       </button>
     </div>
 
@@ -934,27 +261,27 @@
       <div class="card">
         <div class="card-title">
           <div style="display: flex; align-items: center; gap: 12px;">
-            <span>👨‍🏫 Danh Sách Giảng Viên (PostgreSQL Database)</span>
+            <span>Danh sách giảng viên</span>
             <span class="badge-count" id="countTeachers">0 người</span>
           </div>
-          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-            <input type="text" id="teacherSearchInput" placeholder="🔍 Tìm tên, mã GV, đơn vị..." style="padding: 7px 12px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 13px; width: 220px;" oninput="filterTeachers()">
-            <select id="filterTeacherBorrow" onchange="filterTeachers()" style="padding: 7px 12px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 13px;">
-              <option value="">📌 Tất cả tình trạng</option>
-              <option value="borrowing">🔴 Đang mượn thiết bị</option>
-              <option value="idle">🟢 Chưa mượn</option>
+          <div class="toolbar">
+            <input type="text" id="teacherSearchInput" placeholder="Tìm tên, mã GV, đơn vị..." oninput="filterTeachers()">
+            <select id="filterTeacherBorrow" onchange="filterTeachers()">
+              <option value="">Tất cả tình trạng</option>
+              <option value="borrowing">Đang mượn thiết bị</option>
+              <option value="idle">Chưa mượn</option>
             </select>
-            <select id="sortTeachers" onchange="filterTeachers()" style="padding: 7px 12px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 13px;">
-              <option value="default">↕️ Sắp xếp: Mặc định</option>
-              <option value="name_asc">Tên A → Z</option>
-              <option value="name_desc">Tên Z → A</option>
-              <option value="code_asc">Mã GV A → Z</option>
+            <select id="sortTeachers" onchange="filterTeachers()">
+              <option value="default">Sắp xếp mặc định</option>
+              <option value="name_asc">Tên A – Z</option>
+              <option value="name_desc">Tên Z – A</option>
+              <option value="code_asc">Mã GV A – Z</option>
               <option value="borrow_first">Đang mượn trước</option>
             </select>
-            <button class="btn btn-secondary" onclick="loadTeachers()">🔄 Làm Mới</button>
+            <button class="btn btn-secondary" onclick="loadTeachers()">Làm mới</button>
             <!-- NÚT ẤN THÊM GIẢNG VIÊN VÀ MỞ QUY TRÌNH QUÉT MẶT -->
-            <button class="btn btn-primary" style="width: auto; padding: 7px 16px; font-weight: 700;" onclick="openEnrollModal()">
-              ➕ Thêm Giảng Viên Mới (Quét Mặt)
+            <button class="btn btn-primary" onclick="openEnrollModal()">
+              Thêm giảng viên
             </button>
           </div>
         </div>
@@ -964,11 +291,11 @@
             <thead>
               <tr>
                 <th style="width: 120px;">Mã GV</th>
-                <th>Họ và Tên</th>
-                <th>Đơn Vị / Khoa</th>
-                <th style="width: 130px;">Vai Trò</th>
-                <th style="min-width: 220px;">Tình Trạng Mượn Thiết Bị</th>
-                <th style="width: 90px; text-align: center;">Hành Động</th>
+                <th>Họ và tên</th>
+                <th>Đơn vị / khoa</th>
+                <th style="width: 130px;">Vai trò</th>
+                <th style="min-width: 220px;">Tình trạng mượn</th>
+                <th style="width: 110px; text-align: center;">Thao tác</th>
               </tr>
             </thead>
             <tbody id="teacherTableBody">
@@ -984,38 +311,38 @@
       <div class="card">
         <div class="card-title">
           <div style="display: flex; align-items: center; gap: 12px;">
-            <span>🏷️ Quản Lý Thiết Bị & Gán Thẻ RFID (PostgreSQL)</span>
+            <span>Danh sách thiết bị</span>
             <span class="badge-count" id="countEquipments">0 món</span>
           </div>
-          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-            <input type="text" id="equipmentSearchInput" placeholder="🔍 Tìm tên, mã EPC, loại, phòng..." style="padding: 7px 12px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 13px; width: 220px;" oninput="filterEquipments()">
-            <select id="filterEquipmentHall" onchange="filterEquipments()" style="padding: 7px 12px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 13px;">
-              <option value="">🏢 Tất cả Giảng Đường</option>
+          <div class="toolbar">
+            <input type="text" id="equipmentSearchInput" placeholder="Tìm tên, mã EPC, loại, phòng..." oninput="filterEquipments()">
+            <select id="filterEquipmentHall" onchange="filterEquipments()">
+              <option value="">Tất cả Giảng đường</option>
             </select>
-            <select id="filterEquipmentType" onchange="filterEquipments()" style="padding: 7px 12px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 13px;">
-              <option value="">🏷️ Tất cả Loại TB</option>
+            <select id="filterEquipmentType" onchange="filterEquipments()">
+              <option value="">Tất cả loại thiết bị</option>
             </select>
-            <select id="filterEquipmentStatus" onchange="filterEquipments()" style="padding: 7px 12px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 13px;">
-              <option value="">📌 Tất cả Trạng thái</option>
-              <option value="available">🟢 Sẵn sàng</option>
-              <option value="borrowed">🟡 Đang mượn</option>
-              <option value="damaged">🔴 Hỏng</option>
-              <option value="maintenance">🟠 Bảo trì</option>
-              <option value="lost">🟣 Mất</option>
+            <select id="filterEquipmentStatus" onchange="filterEquipments()">
+              <option value="">Tất cả Trạng thái</option>
+              <option value="available">Sẵn sàng</option>
+              <option value="borrowed">Đang mượn</option>
+              <option value="damaged">Hỏng</option>
+              <option value="maintenance">Bảo trì</option>
+              <option value="lost">Mất</option>
             </select>
-            <select id="sortEquipments" onchange="filterEquipments()" style="padding: 7px 12px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 13px;">
-              <option value="default">↕️ Sắp xếp: Mặc định</option>
-              <option value="name_asc">Tên A → Z</option>
-              <option value="name_desc">Tên Z → A</option>
+            <select id="sortEquipments" onchange="filterEquipments()">
+              <option value="default">Sắp xếp mặc định</option>
+              <option value="name_asc">Tên A – Z</option>
+              <option value="name_desc">Tên Z – A</option>
               <option value="type_asc">Loại thiết bị</option>
               <option value="status_asc">Trạng thái</option>
               <option value="room_asc">Phòng</option>
               <option value="hall_asc">Giảng đường</option>
             </select>
-            <button class="btn btn-secondary" onclick="exportEquipmentsCsv()">📥 Xuất CSV</button>
-            <button class="btn btn-secondary" onclick="loadEquipments()">🔄 Làm Mới</button>
-            <button class="btn btn-primary" style="width: auto; padding: 7px 16px; font-weight: 700;" onclick="openEnrollEquipmentModal()">
-              ➕ Thêm Thiết Bị Mới (Quét Thẻ RFID)
+            <button class="btn btn-secondary" onclick="exportEquipmentsCsv()">Xuất CSV</button>
+            <button class="btn btn-secondary" onclick="loadEquipments()">Làm mới</button>
+            <button class="btn btn-primary" onclick="openEnrollEquipmentModal()">
+              Thêm thiết bị
             </button>
           </div>
         </div>
@@ -1024,13 +351,13 @@
           <table>
             <thead>
               <tr>
-                <th style="width: 150px;">Mã Thẻ EPC / RFID</th>
-                <th>Tên Thiết Bị</th>
+                <th style="width: 150px;">Mã RFID</th>
+                <th>Tên thiết bị</th>
                 <th style="width: 120px;">Loại</th>
-                <th style="width: 140px;">Giảng Đường</th>
-                <th style="width: 140px;">Phòng / Vị Trí</th>
-                <th style="width: 110px;">Trạng Thái</th>
-                <th style="width: 155px; text-align: center;">Hành Động</th>
+                <th style="width: 140px;">Giảng đường</th>
+                <th style="width: 140px;">Vị trí</th>
+                <th style="width: 110px;">Trạng thái</th>
+                <th style="width: 155px; text-align: center;">Thao tác</th>
               </tr>
             </thead>
             <tbody id="equipmentTableBody">
@@ -1046,35 +373,35 @@
       <div class="card">
         <div class="card-title">
           <div style="display: flex; align-items: center; gap: 10px;">
-            <span>📋 Lịch Sử Mượn & Trả Thiết Bị (Kiosk Transactions)</span>
+            <span>Lịch sử giao dịch</span>
             <span class="badge-count" id="countTransactions">0 giao dịch</span>
           </div>
-          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-            <input type="text" id="transactionSearchInput" placeholder="🔍 Tìm mã GD, giáo viên, thiết bị..." style="padding: 6px 10px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 12px; width: 190px;" oninput="filterTransactions()">
-            <select id="filterTransactionStatus" onchange="filterTransactions()" style="padding: 6px 10px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 12px;">
-              <option value="">📌 Tất cả trạng thái</option>
-              <option value="active">🔴 Đang mượn (ACTIVE)</option>
-              <option value="overdue">⏰ Quá hạn (OVERDUE)</option>
-              <option value="completed">🟢 Đã hoàn tất (COMPLETED)</option>
-              <option value="cancelled">⚪ Đã hủy (CANCELLED)</option>
+          <div class="toolbar">
+            <input type="text" id="transactionSearchInput" placeholder="Tìm mã GD, giáo viên, thiết bị..." oninput="filterTransactions()">
+            <select id="filterTransactionStatus" onchange="filterTransactions()">
+              <option value="">Tất cả trạng thái</option>
+              <option value="active">Đang mượn</option>
+              <option value="overdue">Quá hạn</option>
+              <option value="completed">Đã hoàn tất</option>
+              <option value="cancelled">Đã hủy</option>
             </select>
-            <label style="display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-muted); background: #131c2d; padding: 4px 8px; border-radius: 5px; border: 1px solid #1f2c42;" title="Cảnh báo quá hạn nếu phiếu mượn ACTIVE vượt quá số giờ này">
+            <label style="display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-muted); background: #f6f8f6; padding: 4px 8px; border-radius: 5px; border: 1px solid #dce2de;" title="Cảnh báo quá hạn nếu phiếu mượn ACTIVE vượt quá số giờ này">
               <span>Hạn trả:</span>
-              <input type="number" id="overdueHoursInput" min="1" max="168" value="4" onchange="onOverdueHoursChange()" style="width: 48px; padding: 2px 5px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 4px; font-size: 12px; text-align: center;">
+              <input type="number" id="overdueHoursInput" min="1" max="168" value="4" onchange="onOverdueHoursChange()" style="width: 48px; padding: 2px 5px; background: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-main); border-radius: 4px; font-size: 12px; text-align: center;">
               <span>giờ</span>
             </label>
-            <select id="sortTransactions" onchange="filterTransactions()" style="padding: 6px 10px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 12px;">
-              <option value="newest">↕️ Mới nhất trước</option>
+            <select id="sortTransactions" onchange="filterTransactions()">
+              <option value="newest">Mới nhất trước</option>
               <option value="oldest">Cũ nhất trước</option>
-              <option value="teacher_asc">Giáo viên A → Z</option>
+              <option value="teacher_asc">Giáo viên A – Z</option>
               <option value="status_asc">Trạng thái</option>
             </select>
-            <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); cursor: pointer; user-select: none; background: #131c2d; padding: 4px 8px; border-radius: 5px; border: 1px solid #1f2c42;">
+            <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); cursor: pointer; user-select: none; background: #f6f8f6; padding: 4px 8px; border-radius: 5px; border: 1px solid #dce2de;">
               <input type="checkbox" id="autoRefreshTxCheckbox" onchange="toggleAutoRefreshTx(this.checked)">
-              <span id="autoRefreshLabel">⚡ Live reload (5s)</span>
+              <span id="autoRefreshLabel">Tự làm mới mỗi 5 giây</span>
             </label>
-            <button class="btn btn-secondary" style="width: auto; padding: 6px 12px;" onclick="exportTransactionsCsv()">📥 Xuất CSV</button>
-            <button class="btn btn-secondary" style="width: auto; padding: 6px 12px;" onclick="loadTransactions()">🔄 Làm mới</button>
+            <button class="btn btn-secondary" onclick="exportTransactionsCsv()">Xuất CSV</button>
+            <button class="btn btn-secondary" onclick="loadTransactions()">Làm mới</button>
           </div>
         </div>
 
@@ -1085,11 +412,11 @@
                 <th style="width: 105px;">Mã GD</th>
                 <th>Giáo Viên</th>
                 <th style="width: 90px;">Loại</th>
-                <th style="width: 130px;">Giảng Đường</th>
+                <th style="width: 130px;">Giảng đường</th>
                 <th style="width: 140px;">Thời Gian</th>
-                <th style="width: 125px;">Trạng Thái</th>
+                <th style="width: 125px;">Trạng thái</th>
                 <th style="min-width: 250px;">Chi Tiết Thiết Bị Đối Soát</th>
-                <th style="width: 95px; text-align: center;">Hành Động</th>
+                <th style="width: 95px; text-align: center;">Thao tác</th>
               </tr>
             </thead>
             <tbody id="transactionTableBody">
@@ -1105,14 +432,14 @@
       <div class="card">
         <div class="card-title">
           <div style="display: flex; align-items: center; gap: 10px;">
-            <span>📊 Thống Kê Tổng Hợp & Lịch Sử Sự Cố Thiết Bị</span>
+            <span>Thống kê và sự cố</span>
             <span class="badge-count" id="countIncidents">0 sự cố</span>
           </div>
-          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-            <button class="btn btn-secondary" style="width: auto; padding: 6px 12px;" onclick="exportEquipmentsCsv()">📥 Xuất Thiết Bị (CSV)</button>
-            <button class="btn btn-secondary" style="width: auto; padding: 6px 12px;" onclick="exportTransactionsCsv()">📥 Xuất Giao Dịch (CSV)</button>
-            <button class="btn btn-secondary" style="width: auto; padding: 6px 12px;" onclick="exportIncidentsCsv()">📥 Xuất Sự Cố (CSV)</button>
-            <button class="btn btn-primary" style="width: auto; padding: 6px 14px;" onclick="loadReports()">🔄 Làm mới</button>
+          <div class="toolbar">
+            <button class="btn btn-secondary" onclick="exportEquipmentsCsv()">Xuất thiết bị (CSV)</button>
+            <button class="btn btn-secondary" onclick="exportTransactionsCsv()">Xuất giao dịch (CSV)</button>
+            <button class="btn btn-secondary" onclick="exportIncidentsCsv()">Xuất sự cố (CSV)</button>
+            <button class="btn btn-primary" onclick="loadReports()">Làm mới</button>
           </div>
         </div>
 
@@ -1121,8 +448,8 @@
         </div>
 
         <div class="report-two-col">
-          <div style="background: #111a2e; border: 1px solid var(--border-color); border-radius: 10px; padding: 14px;">
-            <div style="font-weight: 700; font-size: 14px; margin-bottom: 10px; color: #fca5a5;">⚠️ Top 5 Thiết Bị Gặp Sự Cố Nhiều Nhất</div>
+          <div style="background: #f6f8f6; border: 1px solid var(--border-color); border-radius: 10px; padding: 14px;">
+            <div style="font-weight: 700; font-size: 14px; margin-bottom: 10px; color: #a33837;">5 thiết bị gặp sự cố nhiều nhất</div>
             <div class="table-responsive">
               <table>
                 <thead>
@@ -1138,8 +465,8 @@
               </table>
             </div>
           </div>
-          <div style="background: #111a2e; border: 1px solid var(--border-color); border-radius: 10px; padding: 14px;">
-            <div style="font-weight: 700; font-size: 14px; margin-bottom: 10px; color: #93c5fd;">🏆 Top 5 Giảng Viên Mượn Nhiều Nhất</div>
+          <div style="background: #f6f8f6; border: 1px solid var(--border-color); border-radius: 10px; padding: 14px;">
+            <div style="font-weight: 700; font-size: 14px; margin-bottom: 10px; color: #175b57;">5 giảng viên mượn nhiều nhất</div>
             <div class="table-responsive">
               <table>
                 <thead>
@@ -1158,19 +485,19 @@
         </div>
 
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
-          <strong style="font-size: 15px;">🛠️ Lịch Sử Sự Cố Chi Tiết (`equipment_incidents`)</strong>
+          <strong style="font-size: 15px;">Lịch sử sự cố</strong>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <input type="text" id="incidentSearchInput" placeholder="🔍 Tìm thiết bị, người báo, lý do..." style="padding: 6px 10px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 12px; width: 220px;" oninput="filterIncidents()">
-            <select id="filterIncidentStatus" onchange="filterIncidents()" style="padding: 6px 10px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 12px;">
-              <option value="">📌 Tất cả trạng thái</option>
-              <option value="open">🔴 Đang mở</option>
-              <option value="resolved">🟢 Đã khắc phục</option>
+            <input type="text" id="incidentSearchInput" placeholder="Tìm thiết bị, người báo, lý do..." oninput="filterIncidents()">
+            <select id="filterIncidentStatus" onchange="filterIncidents()">
+              <option value="">Tất cả trạng thái</option>
+              <option value="open">Đang mở</option>
+              <option value="resolved">Đã khắc phục</option>
             </select>
-            <select id="filterIncidentType" onchange="filterIncidents()" style="padding: 6px 10px; background: var(--bg-input); border: 1px solid var(--border-color); color: #fff; border-radius: 6px; font-size: 12px;">
-              <option value="">🏷️ Tất cả loại</option>
-              <option value="damaged">🔴 Hỏng</option>
-              <option value="lost">🟣 Mất</option>
-              <option value="missing">🟠 Trả thiếu</option>
+            <select id="filterIncidentType" onchange="filterIncidents()">
+              <option value="">Tất cả loại</option>
+              <option value="damaged">Hỏng</option>
+              <option value="lost">Mất</option>
+              <option value="missing">Trả thiếu</option>
             </select>
           </div>
         </div>
@@ -1184,8 +511,8 @@
                 <th style="width: 155px;">Người Báo</th>
                 <th style="width: 145px;">Thời Gian Báo</th>
                 <th>Lý Do / Ghi Chú</th>
-                <th style="width: 145px;">Trạng Thái</th>
-                <th style="width: 105px; text-align: center;">Hành Động</th>
+                <th style="width: 145px;">Trạng thái</th>
+                <th style="width: 105px; text-align: center;">Thao tác</th>
               </tr>
             </thead>
             <tbody id="incidentTableBody">
@@ -1203,42 +530,42 @@
   <div id="modalEnrollTeacher" class="modal-overlay" style="display: none;">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>➕ Thêm Giảng Viên Mới</h3>
-        <button class="modal-close" onclick="closeEnrollModal()">✕</button>
+        <h3>Thêm giảng viên</h3>
+        <button class="modal-close" onclick="closeEnrollModal()">Đóng</button>
       </div>
 
       <!-- Stepper tiến trình -->
       <div class="modal-stepper">
         <div class="step-item active" id="stepIndicator1">
           <span class="step-num">1</span>
-          <span class="step-title">Thông Tin Cá Nhân</span>
+          <span class="step-title">Thông tin cá nhân</span>
         </div>
         <div class="step-line"></div>
         <div class="step-item" id="stepIndicator2">
           <span class="step-num">2</span>
-          <span class="step-title">Ảnh Thẻ Khuôn Mặt</span>
+          <span class="step-title">Ảnh chân dung</span>
         </div>
         <div class="step-line"></div>
         <div class="step-item" id="stepIndicator3">
           <span class="step-num">3</span>
-          <span class="step-title">Hoàn Thành</span>
+          <span class="step-title">Hoàn thành</span>
         </div>
       </div>
 
       <!-- BƯỚC 1: ĐIỀN THÔNG TIN CÁ NHÂN -->
       <div id="enrollStep1" class="modal-step-body">
         <div class="form-group">
-          <label for="enrollCode">Mã Cán Bộ / Giảng Viên (*)</label>
+          <label for="enrollCode">Mã giảng viên *</label>
           <input type="text" id="enrollCode" placeholder="VD: GV008, GV009..." required maxlength="20" style="text-transform: uppercase;">
         </div>
 
         <div class="form-group">
-          <label for="enrollName">Họ và Tên Giảng Viên (*)</label>
+          <label for="enrollName">Họ và tên *</label>
           <input type="text" id="enrollName" placeholder="VD: Nguyễn Văn Nam" required maxlength="100">
         </div>
 
         <div class="form-group">
-          <label for="enrollDept">Thuộc Đơn Vị / Khoa / Viện (*)</label>
+          <label for="enrollDept">Đơn vị / khoa / viện *</label>
           <input type="text" id="enrollDept" placeholder="VD: Khoa Công Nghệ Thông Tin..." required maxlength="100">
           <div class="quick-tags">
             <span class="tag-chip" onclick="setEnrollDept('Khoa Công nghệ Thông tin')">Khoa CNTT</span>
@@ -1250,7 +577,7 @@
         </div>
 
         <div class="form-group">
-          <label for="enrollRole">Vai Trò</label>
+          <label for="enrollRole">Vai trò</label>
           <select id="enrollRole">
             <option value="teacher">Giảng viên (teacher)</option>
             <option value="admin">Quản trị viên (admin)</option>
@@ -1258,9 +585,9 @@
         </div>
 
         <div class="modal-actions">
-          <button type="button" class="btn btn-secondary" onclick="closeEnrollModal()">Hủy Bỏ</button>
+          <button type="button" class="btn btn-secondary" onclick="closeEnrollModal()">Hủy</button>
           <button type="button" class="btn btn-primary" onclick="goToEnrollStep2()">
-            Tiếp Tục: Chọn Ảnh Thẻ ➔
+            Chọn ảnh thẻ
           </button>
         </div>
       </div>
@@ -1271,21 +598,16 @@
           <!-- Khung chọn ảnh thẻ / Camera -->
           <div class="camera-view-wrapper" id="cameraViewWrapper">
             <div class="photo-upload-dropzone" id="photoUploadDropzone" onclick="document.getElementById('fileImageInput').click()">
-              <div style="font-size: 40px; line-height: 1;">🪪</div>
-              <div style="font-size: 15px; font-weight: 600;">Chọn Ảnh Thẻ Giảng Viên</div>
-              <div style="font-size: 12px; color: #64748b; max-width: 320px;">
+              <div style="font-size: 15px; font-weight: 600;">Chọn ảnh chân dung</div>
+              <div style="font-size: 12px; color: #566871; max-width: 320px;">
                 Nhấn để chọn ảnh (JPG, PNG, WEBP) hoặc kéo thả ảnh chân dung rõ mặt vào đây. Hệ thống sẽ tự động trích xuất khuôn mặt.
               </div>
-              <span class="btn-sm btn-primary" style="margin-top: 4px; pointer-events: none;">📁 Chọn Tệp Ảnh Từ Máy Tính</span>
+              <span class="btn-sm btn-primary" style="margin-top: 4px; pointer-events: none;">Chọn ảnh từ máy tính</span>
             </div>
             <video id="webcamVideo" autoplay playsinline muted style="display: none;"></video>
             <div class="face-guide-overlay" id="faceGuideOverlay" style="display: none;">
-              <div class="hud-bracket top-left"></div>
-              <div class="hud-bracket top-right"></div>
-              <div class="hud-bracket bottom-left"></div>
-              <div class="hud-bracket bottom-right"></div>
               <div class="hud-oval-guide"></div>
-              <span class="hud-text">CĂN CHỈNH KHUÔN MẶT VÀO KHUNG</span>
+              <span class="hud-text">Căn chỉnh khuôn mặt vào khung</span>
             </div>
             <!-- Canvas chụp & Preview ảnh đã chọn -->
             <canvas id="snapshotCanvas" style="display: none;"></canvas>
@@ -1301,38 +623,37 @@
           <div class="camera-fallback-bar">
             <input type="file" id="fileImageInput" accept="image/*" style="display: none;" onchange="handleFileSelect(event)">
             <button type="button" class="btn-sm btn-secondary" onclick="document.getElementById('fileImageInput').click()">
-              📁 Chọn Ảnh Khác
+              Chọn ảnh khác
             </button>
             <button type="button" class="btn-sm btn-secondary" id="btnSwitchPhotoMode" onclick="toggleEnrollPhotoMode()">
-              📷 Hoặc dùng Camera trực tiếp
+              Dùng camera
             </button>
           </div>
         </div>
 
         <div class="modal-actions" style="margin-top: 16px;">
           <button type="button" class="btn btn-secondary" onclick="goToEnrollStep1()">
-            ⬅ Quay Lại Sửa Thông Tin
+            Quay lại
           </button>
           <button type="button" class="btn btn-warning" id="btnRetakePhoto" style="display: none;" onclick="retakePhoto()">
-            🔄 Chọn Lại
+            Chọn lại
           </button>
           <button type="button" class="btn btn-success" id="btnCaptureAndSave" onclick="captureAndEnroll()">
-            💾 Phân Tích & Lưu Giảng Viên
+            Lưu giảng viên
           </button>
         </div>
       </div>
 
       <!-- BƯỚC 3: HOÀN THÀNH VÀ ĐỒNG BỘ POSTGRESQL -->
       <div id="enrollStep3" class="modal-step-body" style="display: none; text-align: center; padding: 28px 12px;">
-        <div style="font-size: 54px; margin-bottom: 12px;">🎉</div>
-        <h3 style="color: var(--accent-green); font-size: 20px; margin-bottom: 10px;">ĐĂNG KÝ GIẢNG VIÊN THÀNH CÔNG!</h3>
+        <h3 style="color: var(--accent-green); font-size: 20px; margin-bottom: 10px;">Đã thêm giảng viên</h3>
         <p id="enrollSuccessDetail" style="color: var(--text-muted); font-size: 14px; margin-bottom: 22px; line-height: 1.6;"></p>
         <div style="display: flex; gap: 12px; justify-content: center;">
           <button type="button" class="btn btn-primary" onclick="closeEnrollModal()" style="width: auto; padding: 10px 24px;">
-            Đóng & Xem Danh Sách
+            Xem danh sách
           </button>
           <button type="button" class="btn btn-secondary" onclick="resetEnrollForm()" style="width: auto; padding: 10px 24px;">
-            ➕ Thêm Giảng Viên Khác
+            Thêm giảng viên khác
           </button>
         </div>
       </div>
@@ -1345,32 +666,32 @@
   <div id="modalEnrollEquipment" class="modal-overlay" style="display: none;">
     <div class="modal-card" style="max-width: 580px;">
       <div class="modal-header">
-        <h3>🏷️ Thêm Thiết Bị Mới & Quét Thẻ RFID</h3>
-        <button class="modal-close" onclick="closeEnrollEquipmentModal()">✕</button>
+        <h3>Thêm thiết bị</h3>
+        <button class="modal-close" onclick="closeEnrollEquipmentModal()">Đóng</button>
       </div>
 
       <!-- Stepper tiến trình -->
       <div class="modal-stepper">
         <div class="step-item active" id="eqStepIndicator1">
           <span class="step-num">1</span>
-          <span class="step-title">Thông Tin Thiết Bị</span>
+          <span class="step-title">Thông tin thiết bị</span>
         </div>
         <div class="step-line"></div>
         <div class="step-item" id="eqStepIndicator2">
           <span class="step-num">2</span>
-          <span class="step-title">Quét Thẻ RFID</span>
+          <span class="step-title">Quét thẻ RFID</span>
         </div>
         <div class="step-line"></div>
         <div class="step-item" id="eqStepIndicator3">
           <span class="step-num">3</span>
-          <span class="step-title">Hoàn Tất</span>
+          <span class="step-title">Hoàn tất</span>
         </div>
       </div>
 
       <!-- BƯỚC 1: ĐIỀN THÔNG TIN THIẾT BỊ & PHẠM VI SỬ DỤNG -->
       <div id="eqEnrollStep1" class="modal-step-body">
         <div class="form-group">
-          <label for="eqEnrollName">Tên Thiết Bị (*)</label>
+          <label for="eqEnrollName">Tên thiết bị (*)</label>
           <input type="text" id="eqEnrollName" placeholder="VD: Micro Không Dây Shure P101, Điều Khiển Điều Hòa..." required maxlength="100">
         </div>
 
@@ -1378,19 +699,19 @@
           <label for="eqEnrollType">Loại Thiết Bị (*)</label>
           <input type="text" id="eqEnrollType" placeholder="Microphone, Remote, HDMI Cable, Adapter..." required maxlength="50">
           <div class="quick-tags">
-            <span class="tag-chip" onclick="setEqModalType('Microphone')">🎤 Microphone</span>
-            <span class="tag-chip" onclick="setEqModalType('Remote')">🕹️ Remote</span>
-            <span class="tag-chip" onclick="setEqModalType('HDMI Cable')">🔌 Cáp HDMI</span>
-            <span class="tag-chip" onclick="setEqModalType('Adapter')">🔀 Adapter</span>
-            <span class="tag-chip" onclick="setEqModalType('Pointer')">🔦 Bút Trình Chiếu</span>
-            <span class="tag-chip" onclick="setEqModalType('Khác')">📦 Khác</span>
+            <span class="tag-chip" onclick="setEqModalType('Microphone')">Microphone</span>
+            <span class="tag-chip" onclick="setEqModalType('Remote')">Remote</span>
+            <span class="tag-chip" onclick="setEqModalType('HDMI Cable')">Cáp HDMI</span>
+            <span class="tag-chip" onclick="setEqModalType('Adapter')">Adapter</span>
+            <span class="tag-chip" onclick="setEqModalType('Pointer')">Bút Trình Chiếu</span>
+            <span class="tag-chip" onclick="setEqModalType('Khác')">Khác</span>
           </div>
         </div>
 
         <div class="form-group">
-          <label for="eqEnrollHall">Giảng Đường Trực Thuộc (*)</label>
+          <label for="eqEnrollHall">Giảng đường Trực Thuộc (*)</label>
           <select id="eqEnrollHall" required>
-            <option value="">-- Chọn Giảng Đường --</option>
+            <option value="">-- Chọn Giảng đường --</option>
           </select>
         </div>
 
@@ -1399,11 +720,11 @@
           <div style="display: flex; gap: 16px; margin-top: 6px; margin-bottom: 8px;">
             <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px;">
               <input type="radio" name="eqScopeRadio" id="eqScopeRoomRadio" value="room" checked onchange="handleEqScopeChange()">
-              <span>📍 Theo phòng cụ thể (Micro, Cáp...)</span>
+              <span>Theo phòng cụ thể (Micro, Cáp...)</span>
             </label>
             <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px;">
               <input type="radio" name="eqScopeRadio" id="eqScopeBuildingRadio" value="building" onchange="handleEqScopeChange()">
-              <span>🏢 Chung cả tòa / Giảng đường (Remote...)</span>
+              <span>Chung cả tòa / Giảng đường (Remote...)</span>
             </label>
           </div>
 
@@ -1418,8 +739,8 @@
               <span class="tag-chip" onclick="setEqModalRoom('302')">P302</span>
             </div>
           </div>
-          <div id="eqBuildingHint" style="display: none; font-size: 12px; color: var(--accent-blue); padding: 8px 12px; background: #0f2744; border-radius: 6px; border: 1px solid #1e3a5f;">
-            💡 Thiết bị này dùng chung cho toàn bộ tòa nhà / giảng đường đã chọn (không cố định vào phòng riêng lẻ).
+          <div id="eqBuildingHint" style="display: none; font-size: 12px; color: var(--accent-blue); padding: 8px 12px; background: #f3f7f5; border-radius: 6px; border: 1px solid #e8f1ef;">
+            Thiết bị này dùng chung cho toàn bộ tòa nhà / giảng đường đã chọn (không cố định vào phòng riêng lẻ).
           </div>
         </div>
 
@@ -1429,9 +750,9 @@
         </div>
 
         <div class="modal-actions">
-          <button type="button" class="btn btn-secondary" onclick="closeEnrollEquipmentModal()">Hủy Bỏ</button>
+          <button type="button" class="btn btn-secondary" onclick="closeEnrollEquipmentModal()">Hủy</button>
           <button type="button" class="btn btn-primary" onclick="goToEqEnrollStep2()">
-            Tiếp Tục: Quét Thẻ RFID ➔
+            Quét thẻ RFID
           </button>
         </div>
       </div>
@@ -1439,10 +760,10 @@
       <!-- BƯỚC 2: QUÉT THẺ RFID BẮT BUỘC -->
       <div id="eqEnrollStep2" class="modal-step-body" style="display: none;">
         <!-- Tóm tắt thiết bị -->
-        <div style="background: #111a2e; border: 1px solid #1e293b; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+        <div style="background: #f6f8f6; border: 1px solid #dce2de; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
           <div>
             <span style="color: var(--text-muted);">Thiết bị:</span>
-            <strong id="rfidSumName" style="color: #fff; margin-left: 4px;">--</strong>
+            <strong id="rfidSumName" style="color: var(--text-main); margin-left: 4px;">--</strong>
           </div>
           <div>
             <span style="color: var(--text-muted);">Loại:</span>
@@ -1450,20 +771,14 @@
           </div>
           <div>
             <span style="color: var(--text-muted);">Vị trí:</span>
-            <span id="rfidSumLocation" style="color: #38bdf8; font-weight: 600; margin-left: 4px;">--</span>
+            <span id="rfidSumLocation" style="color: #175b57; font-weight: 600; margin-left: 4px;">--</span>
           </div>
         </div>
 
-        <!-- Radar Quét RFID -->
+        <!-- Quét RFID -->
         <div class="rfid-scanner-zone">
-          <div class="rfid-radar-wrapper">
-            <div class="rfid-radar-ring"></div>
-            <div class="rfid-radar-ring"></div>
-            <div class="rfid-radar-ring"></div>
-            <div class="rfid-center-icon">📡</div>
-          </div>
-          <div style="font-weight: 700; font-size: 15px; color: #38bdf8; margin-bottom: 4px;" id="rfidStatusTitle">
-            ĐANG CHỜ QUÉT THẺ RFID...
+          <div style="font-weight: 700; font-size: 15px; color: #175b57; margin-bottom: 4px;" id="rfidStatusTitle">
+            Chờ quét thẻ RFID
           </div>
           <p style="font-size: 12px; color: var(--text-muted); margin: 0 auto; max-width: 440px; line-height: 1.5;" id="rfidStatusSubtitle">
             Hãy đưa thẻ RFID / Tem nhãn UHF của thiết bị vào đầu đọc USB, hoặc bấm Quét Phần Cứng PN532.
@@ -1475,48 +790,46 @@
                    style="max-width: 320px; text-align: center; font-family: monospace; font-size: 14px; letter-spacing: 1px; text-transform: uppercase;"
                    onkeydown="handleRfidInputKey(event)">
             <button type="button" class="btn btn-secondary" onclick="checkAndApplyManualRfid()" style="width: auto; padding: 6px 14px; font-size: 13px;">
-              🔍 Kiểm Tra Mã
+              Kiểm tra mã
             </button>
           </div>
 
           <!-- Các nút kích hoạt quét nhanh -->
           <div style="margin-top: 12px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
             <button type="button" class="btn-sm btn-secondary" id="btnPn532Scan" onclick="scanFromPn532Hardware()" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;">
-              ⚡ Quét Module PN532 (I2C)
+              Quét bằng PN532
             </button>
-            <button type="button" class="btn-sm btn-secondary" onclick="simulateDemoTag()" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; color: #a78bfa; border-color: rgba(167, 139, 250, 0.4);">
-              🧪 Quét Thẻ Mẫu (Demo)
+            <button type="button" class="btn-sm btn-secondary" onclick="simulateDemoTag()" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; color: #175b57; border-color: var(--border-color);">
+              Quét thẻ mẫu
             </button>
           </div>
         </div>
 
-        <!-- Thẻ RFID đã phát hiện (Hiển thị khi quét thành công hoặc trùng) -->
         <div id="rfidScanResultBox" style="display: none;"></div>
 
         <div class="modal-actions" style="margin-top: 18px;">
           <button type="button" class="btn btn-secondary" onclick="goToEqEnrollStep1()">
-            ⬅ Quay Lại Sửa Thông Tin
+            Quay lại
           </button>
           <button type="button" class="btn btn-warning" id="btnResetRfid" style="display: none;" onclick="resetRfidScan()">
-            🔄 Quét Thẻ Khác
+            Quét thẻ khác
           </button>
           <button type="button" class="btn btn-success" id="btnSaveEquipment" disabled onclick="submitEquipmentEnroll()">
-            💾 Xác Nhận & Lưu Vào Database
+            Lưu thiết bị
           </button>
         </div>
       </div>
 
       <!-- BƯỚC 3: HOÀN THÀNH LƯU VÀO DATABASE -->
       <div id="eqEnrollStep3" class="modal-step-body" style="display: none; text-align: center; padding: 28px 12px;">
-        <div style="font-size: 54px; margin-bottom: 12px;">🎉</div>
-        <h3 style="color: var(--accent-green); font-size: 20px; margin-bottom: 10px;">ĐĂNG KÝ THIẾT BỊ THÀNH CÔNG!</h3>
+        <h3 style="color: var(--accent-green); font-size: 20px; margin-bottom: 10px;">Đã thêm thiết bị</h3>
         <p id="eqEnrollSuccessDetail" style="color: var(--text-muted); font-size: 14px; margin-bottom: 22px; line-height: 1.6;"></p>
         <div style="display: flex; gap: 12px; justify-content: center;">
           <button type="button" class="btn btn-primary" onclick="closeEnrollEquipmentModal()" style="width: auto; padding: 10px 24px;">
-            Đóng & Xem Danh Sách
+            Xem danh sách
           </button>
           <button type="button" class="btn btn-secondary" onclick="resetEquipmentEnrollForm()" style="width: auto; padding: 10px 24px;">
-            ➕ Thêm Thiết Bị Khác
+            Thêm thiết bị khác
           </button>
         </div>
       </div>
@@ -1528,7 +841,7 @@
     <div class="modal-card" style="max-width: 420px; text-align: center;" onclick="event.stopPropagation()">
       <div class="modal-header">
         <h3 id="photoModalTitle">Ảnh Chân Dung Giảng Viên</h3>
-        <button class="modal-close" onclick="closePhotoModal()">✕</button>
+        <button class="modal-close" onclick="closePhotoModal()">Đóng</button>
       </div>
       <div style="padding: 16px;">
         <img id="photoModalImg" src="" alt="Ảnh chân dung" style="max-width: 100%; max-height: 380px; border-radius: 8px; border: 1px solid var(--border-color); object-fit: contain;">
@@ -1540,14 +853,14 @@
   <div id="modalConfirmDelete" class="modal-overlay" style="display: none;" onclick="closeConfirmDeleteModal()">
     <div class="modal-card" style="max-width: 440px;" onclick="event.stopPropagation()">
       <div class="modal-header">
-        <h3 id="confirmDeleteTitle">Xác Nhận Xóa</h3>
-        <button class="modal-close" onclick="closeConfirmDeleteModal()">✕</button>
+        <h3 id="confirmDeleteTitle">Xác nhận xóa</h3>
+        <button class="modal-close" onclick="closeConfirmDeleteModal()">Đóng</button>
       </div>
       <div class="modal-step-body">
         <p id="confirmDeleteMessage" style="color: var(--text-main); font-size: 14px; line-height: 1.6; white-space: pre-line;"></p>
         <div class="modal-actions" style="margin-top: 20px;">
-          <button type="button" class="btn btn-secondary" onclick="closeConfirmDeleteModal()">Hủy Bỏ</button>
-          <button type="button" class="btn btn-danger" id="btnConfirmDeleteOk" style="background: #dc2626; color: #fff;">🗑️ Xác Nhận Xóa</button>
+          <button type="button" class="btn btn-secondary" onclick="closeConfirmDeleteModal()">Hủy</button>
+          <button type="button" class="btn btn-danger" id="btnConfirmDeleteOk" style="background: #a33837; color: white;">Xác nhận xóa</button>
         </div>
       </div>
     </div>
@@ -1557,32 +870,32 @@
   <div id="modalEditEquipment" class="modal-overlay" style="display: none;">
     <div class="modal-card" style="max-width: 540px;">
       <div class="modal-header">
-        <h3>✏️ Sửa Thông Tin Thiết Bị</h3>
-        <button class="modal-close" onclick="closeEditEquipmentModal()">✕</button>
+        <h3>Sửa Thông tin thiết bị</h3>
+        <button class="modal-close" onclick="closeEditEquipmentModal()">Đóng</button>
       </div>
       <div class="modal-step-body">
         <input type="hidden" id="editEqId">
         <div class="form-group">
-          <label>Mã Thẻ EPC / RFID</label>
+          <label>Mã RFID</label>
           <input type="text" id="editEqEpc" disabled style="opacity: 0.75; font-family: monospace;">
         </div>
         <div class="form-group">
-          <label for="editEqName">Tên Thiết Bị (*)</label>
+          <label for="editEqName">Tên thiết bị (*)</label>
           <input type="text" id="editEqName" maxlength="100" required>
         </div>
         <div class="form-group">
           <label for="editEqType">Loại Thiết Bị (*)</label>
           <input type="text" id="editEqType" maxlength="50" required>
           <div class="quick-tags">
-            <span class="tag-chip" onclick="setEditEqType('Microphone')">🎤 Microphone</span>
-            <span class="tag-chip" onclick="setEditEqType('Remote')">🕹️ Remote</span>
-            <span class="tag-chip" onclick="setEditEqType('HDMI Cable')">🔌 Cáp HDMI</span>
-            <span class="tag-chip" onclick="setEditEqType('Adapter')">🔀 Adapter</span>
-            <span class="tag-chip" onclick="setEditEqType('Pointer')">🔦 Bút Trình Chiếu</span>
+            <span class="tag-chip" onclick="setEditEqType('Microphone')">Microphone</span>
+            <span class="tag-chip" onclick="setEditEqType('Remote')">Remote</span>
+            <span class="tag-chip" onclick="setEditEqType('HDMI Cable')">Cáp HDMI</span>
+            <span class="tag-chip" onclick="setEditEqType('Adapter')">Adapter</span>
+            <span class="tag-chip" onclick="setEditEqType('Pointer')">Bút Trình Chiếu</span>
           </div>
         </div>
         <div class="form-group">
-          <label for="editEqHall">Giảng Đường (*)</label>
+          <label for="editEqHall">Giảng đường (*)</label>
           <select id="editEqHall"></select>
         </div>
         <div class="form-group">
@@ -1590,11 +903,11 @@
           <div style="display: flex; gap: 16px; margin: 6px 0 8px;">
             <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px;">
               <input type="radio" name="editEqScopeRadio" id="editEqScopeRoomRadio" value="room" onchange="handleEditEqScopeChange()">
-              <span>📍 Theo phòng cụ thể</span>
+              <span>Theo phòng cụ thể</span>
             </label>
             <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px;">
               <input type="radio" name="editEqScopeRadio" id="editEqScopeBuildingRadio" value="building" onchange="handleEditEqScopeChange()">
-              <span>🏢 Chung tòa nhà</span>
+              <span>Chung tòa nhà</span>
             </label>
           </div>
           <div id="editEqRoomContainer">
@@ -1609,14 +922,14 @@
           </div>
         </div>
         <div class="form-group">
-          <label for="editEqStatus">Trạng Thái</label>
+          <label for="editEqStatus">Trạng thái</label>
           <select id="editEqStatus">
-            <option value="available">🟢 Sẵn sàng (available)</option>
-            <option value="damaged">🔴 Hỏng (damaged)</option>
-            <option value="maintenance">🟠 Bảo trì (maintenance)</option>
-            <option value="lost">🟣 Mất (lost)</option>
+            <option value="available">Sẵn sàng (available)</option>
+            <option value="damaged">Hỏng (damaged)</option>
+            <option value="maintenance">Bảo trì (maintenance)</option>
+            <option value="lost">Mất (lost)</option>
           </select>
-          <div id="editEqStatusBorrowedHint" style="display: none; font-size: 12px; color: #fbbf24; margin-top: 4px;">
+          <div id="editEqStatusBorrowedHint" style="display: none; font-size: 12px; color: #865819; margin-top: 4px;">
             Thiết bị đang được mượn — hãy hoàn trả hoặc hủy phiếu mượn để đổi trạng thái.
           </div>
         </div>
@@ -1625,17 +938,21 @@
           <input type="text" id="editEqNotes" maxlength="200">
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn btn-secondary" onclick="closeEditEquipmentModal()">Hủy Bỏ</button>
-          <button type="button" class="btn btn-primary" onclick="saveEditEquipment()">💾 Lưu Thay Đổi</button>
+          <button type="button" class="btn btn-secondary" onclick="closeEditEquipmentModal()">Hủy</button>
+          <button type="button" class="btn btn-primary" onclick="saveEditEquipment()">Lưu thay đổi</button>
         </div>
       </div>
     </div>
   </div>
 
   <!-- Toast Notification -->
-  <div id="toast"></div>
+  <div id="toast" role="status"></div>
 
   <script>
+    if (location.hostname) {
+      document.getElementById("backendUrl").value = `http://${location.hostname}:3002/api`;
+    }
+
     // Lấy URL Backend từ input
     function getApiUrl() {
       return document.getElementById("backendUrl").value.trim().replace(/\/+$/, "");
@@ -1688,7 +1005,7 @@
         const filterSelect = document.getElementById("filterEquipmentHall");
         if (filterSelect) {
           const currentFilter = filterSelect.value;
-          filterSelect.innerHTML = '<option value="">🏢 Tất cả Giảng Đường</option>' +
+          filterSelect.innerHTML = '<option value="">Tất cả Giảng đường</option>' +
             lectureHallsCache.map(h => `<option value="${h.id}">${escapeHtml(h.name)} (${h.code})</option>`).join('');
           if (currentFilter) filterSelect.value = currentFilter;
         }
@@ -1696,7 +1013,7 @@
         const enrollHallSelect = document.getElementById("eqEnrollHall");
         if (enrollHallSelect) {
           const currentVal = enrollHallSelect.value;
-          enrollHallSelect.innerHTML = '<option value="">-- Chọn Giảng Đường --</option>' +
+          enrollHallSelect.innerHTML = '<option value="">-- Chọn Giảng đường --</option>' +
             lectureHallsCache.map(h => `<option value="${h.id}">${escapeHtml(h.name)} (${h.code}) - ${escapeHtml(h.location || '')}</option>`).join('');
           if (currentVal) enrollHallSelect.value = currentVal;
         }
@@ -1704,7 +1021,7 @@
         const editHallSelect = document.getElementById("editEqHall");
         if (editHallSelect) {
           const currentEditVal = editHallSelect.value;
-          editHallSelect.innerHTML = '<option value="">-- Chọn Giảng Đường --</option>' +
+          editHallSelect.innerHTML = '<option value="">-- Chọn Giảng đường --</option>' +
             lectureHallsCache.map(h => `<option value="${h.id}">${escapeHtml(h.name)} (${h.code}) - ${escapeHtml(h.location || '')}</option>`).join('');
           if (currentEditVal) editHallSelect.value = currentEditVal;
         }
@@ -1724,17 +1041,17 @@
       statusText.textContent = "Đang kết nối...";
 
       try {
-        const res = await fetch(`${getApiUrl()}/teachers`, { method: "GET" });
+        const res = await fetch(`${getApiUrl()}/health`);
         if (res.ok) {
           statusBadge.className = "status-badge connected";
-          statusText.textContent = "Online";
+          statusText.textContent = "Đã kết nối";
           return true;
         } else {
           throw new Error("HTTP " + res.status);
         }
       } catch (err) {
         statusBadge.className = "status-badge";
-        statusText.textContent = "Offline";
+        statusText.textContent = "Mất kết nối";
         return false;
       }
     }
@@ -1784,21 +1101,21 @@
 
           const hasOverdue = activeTxs.some(tx => isTransactionOverdue(tx));
           const overdueTag = hasOverdue
-            ? ` <span class="status-pill pill-overdue" style="margin-left: 4px; font-size: 10px; padding: 2px 6px;">⏰ Quá hạn</span>`
+            ? ` <span class="status-pill pill-overdue" style="margin-left: 4px; font-size: 10px; padding: 2px 6px;">Quá hạn</span>`
             : "";
 
           if (borrowedItems.length > 0) {
             borrowStatusHtml = `
-              <span class="status-pill pill-borrowed">🔴 Đang mượn (${borrowedItems.length} món)</span>${overdueTag}
-              <div style="font-size: 11px; color: #fbbf24; margin-top: 4px; line-height: 1.4;">
+              <span class="status-pill pill-borrowed">Đang mượn (${borrowedItems.length} món)</span>${overdueTag}
+              <div style="font-size: 13px; color: #865819; margin-top: 4px; line-height: 1.4;">
                 ${escapeHtml(borrowedItems.join(", "))}
               </div>
             `;
           } else {
-            borrowStatusHtml = `<span class="status-pill pill-borrowed">🔴 Đang mượn</span>${overdueTag}`;
+            borrowStatusHtml = `<span class="status-pill pill-borrowed">Đang mượn</span>${overdueTag}`;
           }
         } else {
-          borrowStatusHtml = `<span class="status-pill pill-available">🟢 Không mượn</span>`;
+          borrowStatusHtml = `<span class="status-pill pill-available">Không mượn</span>`;
         }
 
         return `
@@ -1806,7 +1123,7 @@
             <td><span class="code-tag">${escapeHtml(t.employeeCode)}</span></td>
             <td><strong>${escapeHtml(t.name)}</strong></td>
             <td><span style="color: var(--accent-blue);">${escapeHtml(t.department || "Chưa phân bổ")}</span></td>
-            <td>${t.role === "admin" ? "🛡️ Quản trị" : "👨‍🏫 Giảng viên"}</td>
+            <td>${t.role === "admin" ? "Quản trị" : "Giảng viên"}</td>
             <td>${borrowStatusHtml}</td>
             <td style="text-align: center;">
               <button class="btn-sm btn-delete"
@@ -1814,7 +1131,7 @@
                 data-name="${escapeHtml(t.name)}"
                 data-code="${escapeHtml(t.employeeCode)}"
                 onclick="handleDeleteTeacher(this.dataset.id, this.dataset.name, this.dataset.code)">
-                🗑️ Xóa
+                Xóa
               </button>
             </td>
           </tr>
@@ -1869,10 +1186,10 @@
           body: JSON.stringify({ status: newStatus })
         });
         if (!res.ok) throw new Error("Lỗi cập nhật trạng thái");
-        showToast(`✅ Đã đổi trạng thái "${name}" sang ${newStatus}`);
+        showToast(`Đã đổi trạng thái "${name}" sang ${newStatus}`);
         loadTeachers();
       } catch (err) {
-        showToast(`❌ ${err.message}`, false);
+        showToast(`${err.message}`, false);
       }
     }
 
@@ -1884,12 +1201,12 @@
       pendingConfirmAction = onConfirm;
       const btn = document.getElementById("btnConfirmDeleteOk");
       btn.disabled = false;
-      btn.textContent = "🗑️ Xác Nhận Xóa";
+      btn.textContent = "Xác nhận xóa";
       btn.onclick = async function() {
         if (!pendingConfirmAction) return;
         const action = pendingConfirmAction;
         btn.disabled = true;
-        btn.textContent = "⏳ Đang xóa...";
+        btn.textContent = "Đang xóa...";
         try {
           await action();
         } finally {
@@ -1906,7 +1223,7 @@
 
     function handleDeleteTeacher(id, name, code) {
       openConfirmDeleteModal(
-        "Xác Nhận Xóa Giảng Viên",
+        "Xác nhận xóa Giảng Viên",
         `Xác nhận xóa giáo viên "${name}" (${code}) khỏi hệ thống?\n(Dữ liệu khuôn mặt và lịch sử giao dịch liên quan sẽ được dọn sạch).`,
         async () => {
           try {
@@ -1915,10 +1232,10 @@
             });
             const result = await res.json();
             if (!res.ok) throw new Error(result.message || "Lỗi xóa giáo viên");
-            showToast(`✅ ${result.message}`);
+            showToast(`${result.message}`);
             loadTeachers();
           } catch (err) {
-            showToast(`❌ ${err.message}`, false);
+            showToast(`${err.message}`, false);
           }
         }
       );
@@ -1997,7 +1314,7 @@
         return;
       }
       if (!name) {
-        showToast("Vui lòng nhập Họ và Tên giảng viên", false);
+        showToast("Vui lòng nhập Họ và tên giảng viên", false);
         document.getElementById("enrollName").focus();
         return;
       }
@@ -2028,8 +1345,8 @@
       document.getElementById("faceGuideOverlay").style.display = "none";
       document.getElementById("snapshotPreview").style.display = "none";
       document.getElementById("btnRetakePhoto").style.display = "none";
-      document.getElementById("btnCaptureAndSave").textContent = "💾 Phân Tích & Lưu Giảng Viên";
-      document.getElementById("btnSwitchPhotoMode").textContent = "📷 Hoặc dùng Camera trực tiếp";
+      document.getElementById("btnCaptureAndSave").textContent = "Lưu giảng viên";
+      document.getElementById("btnSwitchPhotoMode").textContent = "Dùng camera";
       const statusText = document.getElementById("cameraStatusText");
       statusText.textContent = "Chọn ảnh thẻ hoặc ảnh chân dung rõ 1 khuôn mặt của giảng viên.";
       statusText.style.color = "var(--text-muted)";
@@ -2039,7 +1356,7 @@
       if (enrollPhotoMode === "upload") {
         enrollPhotoMode = "camera";
         document.getElementById("photoUploadDropzone").style.display = "none";
-        document.getElementById("btnSwitchPhotoMode").textContent = "🪪 Quay lại chọn Ảnh Thẻ";
+        document.getElementById("btnSwitchPhotoMode").textContent = "Quay lại chọn Ảnh Thẻ";
         startWebcam();
       } else {
         initUploadPhotoMode();
@@ -2056,9 +1373,9 @@
       video.style.display = "block";
       overlay.style.display = "flex";
       document.getElementById("btnRetakePhoto").style.display = "none";
-      document.getElementById("btnCaptureAndSave").textContent = "📸 Chụp & Lưu Giảng Viên";
+      document.getElementById("btnCaptureAndSave").textContent = "Chụp và lưu";
 
-      statusText.textContent = "🎥 Đang mở Camera webcam...";
+      statusText.textContent = "Đang mở Camera webcam...";
       statusText.style.color = "var(--text-muted)";
 
       try {
@@ -2071,10 +1388,10 @@
         });
         video.srcObject = webcamStream;
         await video.play();
-        statusText.textContent = "🎥 Camera đã sẵn sàng! Căn chỉnh khuôn mặt vào khung và bấm nút chụp.";
+        statusText.textContent = "Camera đã sẵn sàng! Căn chỉnh khuôn mặt vào khung và bấm nút chụp.";
       } catch (err) {
         console.warn("Webcam error:", err);
-        statusText.textContent = "⚠️ Không thể mở Camera trực tiếp trên trình duyệt (" + err.message + "). Bạn có thể chọn file ảnh chân dung bên dưới.";
+        statusText.textContent = "Không thể mở Camera trực tiếp trên trình duyệt (" + err.message + "). Bạn có thể chọn file ảnh chân dung bên dưới.";
         statusText.style.color = "var(--accent-red)";
       }
     }
@@ -2108,8 +1425,8 @@
       overlay.style.display = "none";
 
       document.getElementById("btnRetakePhoto").style.display = "inline-flex";
-      document.getElementById("btnCaptureAndSave").textContent = "💾 Xác Nhận Lưu Giảng Viên";
-      document.getElementById("cameraStatusText").textContent = "✅ Đã chụp ảnh xong! Bấm 'Xác Nhận Lưu' để phân tích khuôn mặt và lưu vào Database.";
+      document.getElementById("btnCaptureAndSave").textContent = "Xác nhận lưu";
+      document.getElementById("cameraStatusText").textContent = "Đã chụp ảnh xong! Bấm 'Xác nhận Lưu' để phân tích khuôn mặt và lưu vào Database.";
       document.getElementById("cameraStatusText").style.color = "var(--accent-blue)";
       return capturedImageBase64;
     }
@@ -2146,10 +1463,10 @@
         overlay.style.display = "none";
 
         document.getElementById("btnRetakePhoto").style.display = "inline-flex";
-        document.getElementById("btnRetakePhoto").textContent = "🔄 Đổi Ảnh Khác";
-        document.getElementById("btnCaptureAndSave").textContent = "💾 Phân Tích & Lưu Giảng Viên";
-        document.getElementById("btnSwitchPhotoMode").textContent = "📷 Hoặc dùng Camera trực tiếp";
-        document.getElementById("cameraStatusText").textContent = `✅ Đã nạp ảnh thẻ: ${file.name}. Bấm 'Phân Tích & Lưu Giảng Viên' để hoàn tất.`;
+        document.getElementById("btnRetakePhoto").textContent = "Đổi Ảnh Khác";
+        document.getElementById("btnCaptureAndSave").textContent = "Lưu giảng viên";
+        document.getElementById("btnSwitchPhotoMode").textContent = "Dùng camera";
+        document.getElementById("cameraStatusText").textContent = `Đã nạp ảnh thẻ: ${file.name}. Bấm 'Lưu giảng viên' để hoàn tất.`;
         document.getElementById("cameraStatusText").style.color = "var(--accent-blue)";
         stopWebcam();
       };
@@ -2195,8 +1512,8 @@
       const btn = document.getElementById("btnCaptureAndSave");
       const statusText = document.getElementById("cameraStatusText");
       btn.disabled = true;
-      btn.textContent = "⏳ Đang phân tích AI & lưu DB...";
-      statusText.textContent = "⏳ Đang trích xuất vector 128D & kiểm tra chống trùng lặp khuôn mặt...";
+      btn.textContent = "Đang phân tích AI & lưu DB...";
+      statusText.textContent = "Đang trích xuất vector 128D & kiểm tra chống trùng lặp khuôn mặt...";
       statusText.style.color = "var(--accent-blue)";
 
       const payload = {
@@ -2232,16 +1549,16 @@
           Vector khuôn mặt 128D đã được nạp thành công vào hệ thống nhận diện Kiosk.
         `;
 
-        showToast(`🎉 Đã thêm giảng viên ${result.name} thành công!`);
+        showToast(`Đã thêm giảng viên ${result.name} thành công!`);
         loadTeachers();
 
       } catch (err) {
-        showToast(`❌ ${err.message}`, false);
-        statusText.textContent = `❌ ${err.message}`;
+        showToast(`${err.message}`, false);
+        statusText.textContent = `${err.message}`;
         statusText.style.color = "var(--accent-red)";
       } finally {
         btn.disabled = false;
-        btn.textContent = capturedImageBase64 ? "💾 Xác Nhận Lưu Giảng Viên" : "📸 Chụp & Lưu Giảng Viên";
+        btn.textContent = capturedImageBase64 ? "Xác nhận lưu" : "Chụp và lưu";
       }
     }
 
@@ -2269,7 +1586,7 @@
       if (!sel) return;
       const currentVal = sel.value;
       const types = Array.from(new Set((data || []).map(e => (e.type || "").trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, "vi"));
-      sel.innerHTML = `<option value="">🏷️ Tất cả Loại TB</option>` +
+      sel.innerHTML = `<option value="">Tất cả loại thiết bị</option>` +
         types.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
       if (types.includes(currentVal)) sel.value = currentVal;
     }
@@ -2304,13 +1621,11 @@
         }
 
         const incidentInfo = (eq.status === "damaged" || eq.status === "lost") && (eq.reportedBy || eq.reportedAt)
-          ? `<div style="font-size: 11px; color: #fca5a5; margin-top: 3px;">⚠️ ${escapeHtml(eq.reportedBy || "")} ${eq.reportedAt ? "• " + escapeHtml(String(eq.reportedAt).slice(0, 16).replace("T", " ")) : ""}</div>`
+          ? `<div style="font-size: 11px; color: #a33837; margin-top: 3px;">${escapeHtml(eq.reportedBy || "")} ${eq.reportedAt ? "• " + escapeHtml(String(eq.reportedAt).slice(0, 16).replace("T", " ")) : ""}</div>`
           : "";
 
         const hallName = eq.lectureHall ? `${eq.lectureHall.name} (${eq.lectureHall.code})` : "Chưa phân bổ";
-        const roomBadge = eq.room 
-          ? `<span style="background: #1e3a5f; color: #93c5fd; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; border: 1px solid #2563eb; display: inline-block;">📍 Phòng ${escapeHtml(eq.room)}</span>`
-          : `<span style="background: #1f2937; color: #38bdf8; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; border: 1px solid #334155; display: inline-block;">🏢 Chung tòa nhà</span>`;
+        const roomBadge = eq.room ? `Phòng ${escapeHtml(eq.room)}` : "Chung tòa nhà";
 
         return `
           <tr>
@@ -2325,14 +1640,14 @@
                 data-id="${escapeHtml(eq.id)}"
                 onclick="openEditEquipmentModal(this.dataset.id)"
                 style="margin-right: 4px;">
-                ✏️ Sửa
+                Sửa
               </button>
               <button class="btn-sm btn-delete"
                 data-id="${escapeHtml(eq.id)}"
                 data-name="${escapeHtml(eq.name)}"
                 data-epc="${escapeHtml(eq.epc)}"
                 onclick="handleDeleteEquipment(this.dataset.id, this.dataset.name, this.dataset.epc)">
-                🗑️ Xóa
+                Xóa
               </button>
             </td>
           </tr>
@@ -2444,7 +1759,7 @@
       // Nạp danh sách giảng đường vào select modal
       const hallSelect = document.getElementById("eqEnrollHall");
       if (hallSelect && lectureHallsCache.length > 0) {
-        hallSelect.innerHTML = '<option value="">-- Chọn Giảng Đường --</option>' +
+        hallSelect.innerHTML = '<option value="">-- Chọn Giảng đường --</option>' +
           lectureHallsCache.map(h => `<option value="${h.id}">${escapeHtml(h.name)} (${h.code}) - ${escapeHtml(h.location || '')}</option>`).join('');
         // Mặc định chọn giảng đường đầu tiên nếu có
         hallSelect.value = lectureHallsCache[0].id;
@@ -2511,22 +1826,22 @@
       const notesVal = document.getElementById("eqEnrollNotes").value.trim();
 
       if (!name) {
-        showToast("⚠️ Vui lòng nhập Tên Thiết Bị!", false);
+        showToast("Vui lòng nhập Tên thiết bị!", false);
         document.getElementById("eqEnrollName").focus();
         return;
       }
       if (!type) {
-        showToast("⚠️ Vui lòng chọn hoặc nhập Loại Thiết Bị!", false);
+        showToast("Vui lòng chọn hoặc nhập Loại Thiết Bị!", false);
         document.getElementById("eqEnrollType").focus();
         return;
       }
       if (!hallId) {
-        showToast("⚠️ Vui lòng chọn Giảng Đường quản lý thiết bị!", false);
+        showToast("Vui lòng chọn Giảng đường quản lý thiết bị!", false);
         document.getElementById("eqEnrollHall").focus();
         return;
       }
       if (isRoom && !roomVal) {
-        showToast("⚠️ Vui lòng nhập Số Phòng hoặc chọn 'Dùng chung cả tòa'!", false);
+        showToast("Vui lòng nhập Số Phòng hoặc chọn 'Dùng chung cả tòa'!", false);
         document.getElementById("eqEnrollRoom").focus();
         return;
       }
@@ -2553,7 +1868,7 @@
       document.getElementById("eqEnrollStep2").style.display = "block";
       document.getElementById("eqEnrollStep3").style.display = "none";
 
-      document.getElementById("eqStepIndicator1").className = "step-item done";
+      document.getElementById("eqStepIndicator1").className = "step-item completed";
       document.getElementById("eqStepIndicator2").className = "step-item active";
       document.getElementById("eqStepIndicator3").className = "step-item";
 
@@ -2574,7 +1889,7 @@
     function checkAndApplyManualRfid() {
       const raw = document.getElementById("eqRfidLiveInput").value.trim();
       if (!raw) {
-        showToast("⚠️ Hãy quẹt thẻ RFID hoặc nhập mã EPC trước!", false);
+        showToast("Hãy quẹt thẻ RFID hoặc nhập mã EPC trước!", false);
         return;
       }
       onRfidScanned(raw);
@@ -2593,19 +1908,19 @@
       const btn = document.getElementById("btnPn532Scan");
       const oldText = btn.innerHTML;
       btn.disabled = true;
-      btn.innerHTML = "⏳ Đang quét PN532 (I2C)...";
+      btn.innerHTML = "Đang quét PN532 (I2C)...";
 
       try {
         const res = await fetch(`${getApiUrl()}/equipments/scan/hardware`);
         const data = await res.json();
         if (data && data.success && data.epc) {
-          showToast(`📡 ${data.message}`);
+          showToast(`${data.message}`);
           onRfidScanned(data.epc);
         } else {
-          showToast(`⚠️ ${data.message || 'Không tìm thấy thẻ trên PN532'}`, false);
+          showToast(`${data.message || 'Không tìm thấy thẻ trên PN532'}`, false);
         }
       } catch (err) {
-        showToast(`❌ Lỗi kết nối phần cứng PN532: ${err.message}`, false);
+        showToast(`Lỗi kết nối phần cứng PN532: ${err.message}`, false);
       } finally {
         btn.disabled = false;
         btn.innerHTML = oldText;
@@ -2632,11 +1947,10 @@
           resultBox.className = "rfid-detected-card error";
           resultBox.style.display = "flex";
           resultBox.innerHTML = `
-            <div style="font-size: 28px;">⚠️</div>
             <div style="flex: 1;">
-              <div style="font-weight: 700; color: #f87171; font-size: 14px;">MÃ THẺ RFID ĐÃ TỒN TẠI!</div>
-              <div style="font-family: monospace; font-size: 15px; font-weight: 700; color: #fff; margin: 2px 0;">${escapeHtml(epc)}</div>
-              <div style="font-size: 12px; color: #fca5a5;">
+              <div style="font-weight: 700; color: #a33837; font-size: 14px;">Thẻ RFID đã được sử dụng</div>
+              <div style="font-family: monospace; font-size: 15px; font-weight: 700; color: var(--text-main); margin: 2px 0;">${escapeHtml(epc)}</div>
+              <div style="font-size: 12px; color: #a33837;">
                 Thẻ này đã gán cho: <strong>${escapeHtml(existing.name)}</strong> (${escapeHtml(existing.type)}, ${existing.room ? 'P' + escapeHtml(existing.room) : 'Chung tòa'}).
                 <br>Vui lòng lấy thẻ RFID khác chưa qua sử dụng!
               </div>
@@ -2644,7 +1958,7 @@
           `;
           btnSave.disabled = true;
           btnReset.style.display = "inline-block";
-          showToast(`⚠️ Thẻ RFID [${epc}] đã tồn tại trong hệ thống!`, false);
+          showToast(`Thẻ RFID [${epc}] đã tồn tại trong hệ thống!`, false);
           return;
         }
 
@@ -2655,27 +1969,23 @@
         resultBox.className = "rfid-detected-card";
         resultBox.style.display = "flex";
         resultBox.innerHTML = `
-          <div style="font-size: 28px;">✅</div>
           <div style="flex: 1;">
-            <div style="font-weight: 700; color: #34d399; font-size: 14px;">ĐÃ NHẬN THẺ RFID HỢP LỆ</div>
-            <div style="font-family: monospace; font-size: 16px; font-weight: 800; color: #fff; letter-spacing: 1px; margin: 3px 0;">
+            <div style="font-weight: 700; color: #22674f; font-size: 14px;">Thẻ RFID hợp lệ</div>
+            <div style="font-family: monospace; font-size: 16px; font-weight: 800; color: var(--text-main); letter-spacing: 1px; margin: 3px 0;">
               ${escapeHtml(epc)}
             </div>
-            <div style="font-size: 12px; color: #a7f3d0;">
+            <div style="font-size: 12px; color: #22674f;">
               Sẵn sàng gán cho thiết bị <strong>${escapeHtml(currentEnrollingEquipment.name)}</strong>. Bấm nút Lưu bên dưới để hoàn tất.
             </div>
-          </div>
-          <div style="background: rgba(16, 185, 129, 0.2); border: 1px solid #10b981; border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 700; color: #34d399;">
-            READY
           </div>
         `;
 
         btnSave.disabled = false;
         btnReset.style.display = "inline-block";
-        showToast(`✅ Đã quét thẻ RFID [${epc}] thành công!`);
+        showToast(`Đã quét thẻ RFID [${epc}] thành công!`);
 
       } catch (err) {
-        showToast(`❌ Lỗi kiểm tra mã thẻ: ${err.message}`, false);
+        showToast(`Lỗi kiểm tra mã thẻ: ${err.message}`, false);
       }
     }
 
@@ -2688,7 +1998,7 @@
       const btnSave = document.getElementById("btnSaveEquipment");
       if (btnSave) {
         btnSave.disabled = true;
-        btnSave.textContent = "💾 Xác Nhận & Lưu Vào Database";
+        btnSave.textContent = "Lưu thiết bị";
       }
       const btnReset = document.getElementById("btnResetRfid");
       if (btnReset) btnReset.style.display = "none";
@@ -2697,13 +2007,13 @@
 
     async function submitEquipmentEnroll() {
       if (!currentEnrollingEquipment.epc) {
-        showToast("⚠️ Bắt buộc phải quét thẻ RFID trước khi lưu thiết bị!", false);
+        showToast("Bắt buộc phải quét thẻ RFID trước khi lưu thiết bị!", false);
         return;
       }
 
       const btn = document.getElementById("btnSaveEquipment");
       btn.disabled = true;
-      btn.textContent = "💾 Đang lưu vào cơ sở dữ liệu...";
+      btn.textContent = "Đang lưu vào cơ sở dữ liệu...";
 
       const payload = {
         epc: currentEnrollingEquipment.epc,
@@ -2733,24 +2043,24 @@
         document.getElementById("eqEnrollStep2").style.display = "none";
         document.getElementById("eqEnrollStep3").style.display = "block";
 
-        document.getElementById("eqStepIndicator1").className = "step-item done";
-        document.getElementById("eqStepIndicator2").className = "step-item done";
+        document.getElementById("eqStepIndicator1").className = "step-item completed";
+        document.getElementById("eqStepIndicator2").className = "step-item completed";
         document.getElementById("eqStepIndicator3").className = "step-item active";
 
         const roomText = data.room ? `Phòng ${escapeHtml(data.room)}` : "Dùng chung tòa";
         document.getElementById("eqEnrollSuccessDetail").innerHTML = `
-          Thiết bị: <strong style="color: #fff;">${escapeHtml(data.name)}</strong> (${escapeHtml(data.type)})<br>
+          Thiết bị: <strong style="color: var(--text-main);">${escapeHtml(data.name)}</strong> (${escapeHtml(data.type)})<br>
           Mã Thẻ RFID / EPC: <span class="code-tag" style="font-size: 14px;">${escapeHtml(data.epc)}</span><br>
           Vị trí: <span style="color: var(--accent-blue); font-weight: 600;">${roomText}</span>
         `;
 
-        showToast(`🎉 Đã thêm thiết bị ${data.name} [${data.epc}] thành công!`);
+        showToast(`Đã thêm thiết bị ${data.name} [${data.epc}] thành công!`);
         loadEquipments();
 
       } catch (err) {
-        showToast(`❌ ${err.message}`, false);
+        showToast(`${err.message}`, false);
         btn.disabled = false;
-        btn.textContent = "💾 Xác Nhận & Lưu Vào Database";
+        btn.textContent = "Lưu thiết bị";
       }
     }
 
@@ -2826,7 +2136,7 @@
       const statusSel = document.getElementById("editEqStatus");
 
       if (!name || !type || !lectureHallId) {
-        showToast("⚠️ Vui lòng nhập đầy đủ Tên, Loại và Giảng đường!", false);
+        showToast("Vui lòng nhập đầy đủ Tên, Loại và Giảng đường!", false);
         return;
       }
 
@@ -2846,19 +2156,19 @@
           throw new Error(err.message || `HTTP ${res.status}`);
         }
         closeEditEquipmentModal();
-        showToast(`✅ Đã cập nhật thiết bị: ${name}`);
+        showToast(`Đã cập nhật thiết bị: ${name}`);
         await loadEquipments();
         if (eq && eq.status !== payload.status && document.getElementById("tab-reports")?.classList.contains("active")) {
           loadReports();
         }
       } catch (err) {
-        showToast(`❌ ${err.message}`, false);
+        showToast(`${err.message}`, false);
       }
     }
 
     function handleDeleteEquipment(id, name, epc) {
       openConfirmDeleteModal(
-        "Xác Nhận Xóa Thiết Bị",
+        "Xác nhận xóa Thiết Bị",
         `Xác nhận xóa thiết bị "${name}" [${epc}] khỏi cơ sở dữ liệu?`,
         async () => {
           try {
@@ -2866,10 +2176,10 @@
               method: "DELETE"
             });
             if (!res.ok) throw new Error("Lỗi khi xóa thiết bị khỏi hệ thống");
-            showToast(`🗑️ Đã xóa thiết bị: ${name}`);
+            showToast(`Đã xóa thiết bị: ${name}`);
             loadEquipments();
           } catch (err) {
-            showToast(`❌ ${err.message}`, false);
+            showToast(`${err.message}`, false);
           }
         }
       );
@@ -2939,46 +2249,50 @@
           if (isTransactionOverdue(tx)) {
             const extraHours = Math.floor(getTransactionAgeHours(tx) - getOverdueHoursLimit());
             statusClass = "pill-overdue";
-            statusText = extraHours >= 1 ? `⏰ Quá hạn (+${extraHours}h)` : "⏰ Quá hạn";
+            statusText = extraHours >= 1 ? `Quá hạn (+${extraHours}h)` : "Quá hạn";
           } else {
             statusClass = "pill-borrowed";
-            statusText = "🔴 Đang mượn";
+            statusText = "Đang mượn";
           }
-          actionBtn = `<button class="btn-sm btn-delete" onclick="handleCancelTransaction('${tx.id}', '${escapeHtml(teacherName)}')">❌ Hủy Phiếu</button>`;
+          actionBtn = `<button class="btn-sm btn-delete" onclick="handleCancelTransaction('${tx.id}', '${escapeHtml(teacherName)}')">Hủy phiếu</button>`;
         } else if (tx.status === "completed") {
           statusClass = "pill-available";
-          statusText = "🟢 Hoàn tất";
+          statusText = "Hoàn tất";
           actionBtn = `<span style="color: var(--text-muted); font-size: 11px;">-</span>`;
         } else if (tx.status === "cancelled") {
           statusClass = "pill-inactive";
-          statusText = "⚪ Đã hủy";
+          statusText = "Đã hủy";
           actionBtn = `<span style="color: var(--text-muted); font-size: 11px;">-</span>`;
         }
 
+        const itemLabels = {
+          BORROWED: "Đang mượn", RETURNED: "Đã trả", DAMAGED: "Hỏng",
+          LOST: "Mất", MISSING: "Trả thiếu", WRONG: "Sai thiết bị"
+        };
         const itemsSummary = (tx.items || []).map(it => {
           const eqName = it.equipment ? it.equipment.name : (it.equipmentId ? it.equipmentId.slice(0, 8) : 'Thiết bị');
           const eqEpc = it.equipment ? it.equipment.epc : '';
           const roomTag = it.equipment && it.equipment.room ? ` [P${it.equipment.room}]` : '';
 
-          let itColor = "#a7f3d0";
+          let itColor = "#22674f";
           let label = it.itemStatus ? it.itemStatus.toUpperCase() : "ITEM";
 
           if (label === "BORROWED") {
-            itColor = "#93c5fd";
+            itColor = "#175b57";
           } else if (label === "RETURNED") {
-            itColor = "#34d399";
+            itColor = "#22674f";
           } else if (label === "DAMAGED") {
-            itColor = "#f87171";
+            itColor = "#a33837";
           } else if (label === "LOST") {
-            itColor = "#c084fc";
+            itColor = "#764c83";
           } else if (label === "MISSING") {
-            itColor = "#fca5a5";
+            itColor = "#a33837";
           } else if (label === "WRONG") {
-            itColor = "#fde047";
+            itColor = "#865819";
           }
 
-          return `<div style="font-size: 11px; margin-bottom: 3px; color: ${itColor}; line-height: 1.4;">
-            <strong>[${escapeHtml(label)}]</strong> ${escapeHtml(eqName)}${escapeHtml(roomTag)} <span style="opacity: 0.75;">(${escapeHtml(eqEpc)})</span>
+          return `<div style="font-size: 13px; margin-bottom: 3px; color: ${itColor}; line-height: 1.4;">
+            <strong>${escapeHtml(itemLabels[label] || label)}</strong> ${escapeHtml(eqName)}${escapeHtml(roomTag)} <span style="opacity: 0.75;">(${escapeHtml(eqEpc)})</span>
           </div>`;
         }).join("");
 
@@ -2986,8 +2300,8 @@
           <tr>
             <td><span class="code-tag">${tx.id ? tx.id.slice(0, 8) + '...' : '-'}</span></td>
             <td><strong>${escapeHtml(teacherName)}</strong></td>
-            <td><span style="font-weight: 700; color: var(--accent-blue);">${escapeHtml(tx.type ? tx.type.toUpperCase() : "BORROW")}</span></td>
-            <td><span style="color: #cbd5e1; font-size: 12px;">${escapeHtml(hallName)}</span></td>
+            <td><span style="font-weight: 700; color: var(--accent-blue);">${tx.type === "return" ? "Trả" : "Mượn"}</span></td>
+            <td><span style="color: #566871; font-size: 12px;">${escapeHtml(hallName)}</span></td>
             <td style="font-size: 12px; color: var(--text-muted);">${timeStr}</td>
             <td><span class="status-pill ${statusClass}">${statusText}</span></td>
             <td>${itemsSummary || '<span style="color: var(--text-muted);">-</span>'}</td>
@@ -3041,26 +2355,26 @@
           const err = await res.json();
           throw new Error(err.message || "Lỗi khi hủy giao dịch");
         }
-        showToast(`✅ Đã hủy phiếu mượn thành công! Thiết bị đã sẵn sàng.`);
+        showToast(`Đã hủy phiếu mượn thành công! Thiết bị đã sẵn sàng.`);
         await loadTransactions();
         if (typeof loadTeachers === "function") loadTeachers();
         if (typeof loadEquipments === "function") loadEquipments();
       } catch (err) {
-        showToast(`❌ ${err.message}`, false);
+        showToast(`${err.message}`, false);
       }
     }
 
     function toggleAutoRefreshTx(enabled) {
       const label = document.getElementById("autoRefreshLabel");
       if (enabled) {
-        label.textContent = "⚡ Live reload (5s): Đang bật";
+        label.textContent = "Tự làm mới mỗi 5 giây: Đang bật";
         label.style.color = "var(--accent-green)";
         if (autoRefreshTxTimer) clearInterval(autoRefreshTxTimer);
         autoRefreshTxTimer = setInterval(() => {
           loadTransactions();
         }, 5000);
       } else {
-        label.textContent = "⚡ Live reload (5s)";
+        label.textContent = "Tự làm mới mỗi 5 giây";
         label.style.color = "var(--text-muted)";
         if (autoRefreshTxTimer) {
           clearInterval(autoRefreshTxTimer);
@@ -3070,7 +2384,7 @@
     }
 
     // ==========================================
-    // 5. THỐNG KÊ, LỊCH SỬ SỰ CỐ & XUẤT CSV (EXCEL)
+    // 5. THỐNG KÊ, Lịch sử sự cố & XUẤT CSV (EXCEL)
     // ==========================================
     let allIncidentsCache = [];
 
@@ -3093,7 +2407,7 @@
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast(`📥 Đã xuất file ${filename}`);
+      showToast(`Đã xuất file ${filename}`);
     }
 
     async function exportEquipmentsCsv() {
@@ -3182,27 +2496,27 @@
 
       document.getElementById("reportKpiGrid").innerHTML = `
         <div class="kpi-card">
-          <div class="kpi-label">🏷️ TỔNG THIẾT BỊ</div>
+          <div class="kpi-label">Tổng số thiết bị</div>
           <div class="kpi-value">${eqs.length}</div>
           <div class="kpi-sub">
-            🟢 Sẵn sàng: ${countEq("available")} &nbsp;•&nbsp; 🟡 Đang mượn: ${countEq("borrowed")}<br>
-            🔴 Hỏng: ${countEq("damaged")} &nbsp;•&nbsp; 🟣 Mất: ${countEq("lost")} &nbsp;•&nbsp; 🟠 Bảo trì: ${countEq("maintenance")}
+            Sẵn sàng: ${countEq("available")} &nbsp;•&nbsp; Đang mượn: ${countEq("borrowed")}<br>
+            Hỏng: ${countEq("damaged")} &nbsp;•&nbsp; Mất: ${countEq("lost")} &nbsp;•&nbsp; Bảo trì: ${countEq("maintenance")}
           </div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">📋 TỔNG GIAO DỊCH</div>
+          <div class="kpi-label">Tổng số giao dịch</div>
           <div class="kpi-value">${txs.length}</div>
           <div class="kpi-sub">
-            🔴 Đang mượn: ${activeTx} &nbsp;•&nbsp; <span style="color:#fca5a5;font-weight:700;">⏰ Quá hạn: ${overdueTx}</span><br>
-            🟢 Hoàn tất: ${completedTx}
+            Đang mượn: ${activeTx} &nbsp;•&nbsp; <span style="color:#a33837;font-weight:700;">Quá hạn: ${overdueTx}</span><br>
+            Hoàn tất: ${completedTx}
           </div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">⚠️ LỊCH SỬ SỰ CỐ</div>
+          <div class="kpi-label">Lịch sử sự cố</div>
           <div class="kpi-value">${incs.length}</div>
           <div class="kpi-sub">
-            🔴 Đang mở: <strong>${openInc}</strong><br>
-            🟢 Đã khắc phục: <strong>${resolvedInc}</strong>
+            Đang mở: <strong>${openInc}</strong><br>
+            Đã khắc phục: <strong>${resolvedInc}</strong>
           </div>
         </div>
       `;
@@ -3220,7 +2534,7 @@
       }
       const topEq = Object.values(incCounts).sort((a, b) => b.count - a.count).slice(0, 5);
       document.getElementById("topIncidentEquipTableBody").innerHTML = topEq.length
-        ? topEq.map(x => `<tr><td><strong>${escapeHtml(x.name)}</strong></td><td><span class="code-tag">${escapeHtml(x.epc)}</span></td><td style="text-align:right;color:#fca5a5;font-weight:700;">${x.count}</td></tr>`).join("")
+        ? topEq.map(x => `<tr><td><strong>${escapeHtml(x.name)}</strong></td><td><span class="code-tag">${escapeHtml(x.epc)}</span></td><td style="text-align:right;color:#a33837;font-weight:700;">${x.count}</td></tr>`).join("")
         : `<tr><td colspan="3" style="text-align:center;color:var(--text-muted);">Chưa ghi nhận sự cố nào.</td></tr>`;
 
       const borrowCounts = {};
@@ -3235,7 +2549,7 @@
       }
       const topGv = Object.values(borrowCounts).sort((a, b) => b.count - a.count).slice(0, 5);
       document.getElementById("topBorrowTeacherTableBody").innerHTML = topGv.length
-        ? topGv.map(x => `<tr><td><strong>${escapeHtml(x.name)}</strong></td><td><span class="code-tag">${escapeHtml(x.code)}</span></td><td style="text-align:right;color:#93c5fd;font-weight:700;">${x.count}</td></tr>`).join("")
+        ? topGv.map(x => `<tr><td><strong>${escapeHtml(x.name)}</strong></td><td><span class="code-tag">${escapeHtml(x.code)}</span></td><td style="text-align:right;color:#175b57;font-weight:700;">${x.count}</td></tr>`).join("")
         : `<tr><td colspan="3" style="text-align:center;color:var(--text-muted);">Chưa có lượt mượn nào.</td></tr>`;
     }
 
@@ -3268,14 +2582,14 @@
         const eqName = inc.equipment?.name || inc.equipmentId?.slice(0, 8) || "Thiết bị";
         const eqEpc = inc.equipment?.epc || "";
         const hallCode = inc.equipment?.lectureHall?.code ? ` (${inc.equipment.lectureHall.code})` : "";
-        const typeLabel = inc.incidentType === "damaged" ? "🔴 Hỏng" : inc.incidentType === "lost" ? "🟣 Mất" : "🟠 Trả thiếu";
+        const typeLabel = inc.incidentType === "damaged" ? "Hỏng" : inc.incidentType === "lost" ? "Mất" : "Trả thiếu";
         const reportTime = inc.reportedAt ? new Date(inc.reportedAt).toLocaleString("vi-VN") : "-";
         const isOpen = inc.status === "open";
         const statusHtml = isOpen
-          ? `<span class="status-pill pill-inactive">🔴 Đang mở</span>`
-          : `<span class="status-pill pill-available">🟢 Đã khắc phục</span>${inc.resolvedAt ? `<div style="font-size:10px;color:var(--text-muted);margin-top:3px;">${escapeHtml(new Date(inc.resolvedAt).toLocaleString("vi-VN"))}</div>` : ""}`;
+          ? `<span class="status-pill pill-inactive">Đang mở</span>`
+          : `<span class="status-pill pill-available">Đã khắc phục</span>${inc.resolvedAt ? `<div style="font-size:10px;color:var(--text-muted);margin-top:3px;">${escapeHtml(new Date(inc.resolvedAt).toLocaleString("vi-VN"))}</div>` : ""}`;
         const actionHtml = isOpen
-          ? `<button class="btn-sm btn-resolve" data-id="${escapeHtml(inc.equipmentId)}" data-name="${escapeHtml(eqName)}" onclick="resolveIncidentFromWeb(this.dataset.id, this.dataset.name)">✅ Đã sửa</button>`
+          ? `<button class="btn-sm btn-resolve" data-id="${escapeHtml(inc.equipmentId)}" data-name="${escapeHtml(eqName)}" onclick="resolveIncidentFromWeb(this.dataset.id, this.dataset.name)">Đã sửa</button>`
           : `<span style="color:var(--text-muted);font-size:11px;">-</span>`;
         return `
           <tr>
@@ -3303,10 +2617,10 @@
           const err = await res.json().catch(() => ({}));
           throw new Error(err.message || `HTTP ${res.status}`);
         }
-        showToast(`✅ Đã khắc phục sự cố cho "${eqName}"`);
+        showToast(`Đã khắc phục sự cố cho "${eqName}"`);
         await loadReports();
       } catch (err) {
-        showToast(`❌ ${err.message}`, false);
+        showToast(`${err.message}`, false);
       }
     }
 
@@ -3325,9 +2639,7 @@
       const savedHours = localStorage.getItem("kiosk_overdue_hours");
       const input = document.getElementById("overdueHoursInput");
       if (savedHours && input) input.value = savedHours;
-      await checkHealth();
-      await loadLectureHallsForSelect();
-      loadTeachers();
+      await Promise.all([checkHealth(), loadLectureHallsForSelect(), loadTeachers()]);
     };
   </script>
 </body>

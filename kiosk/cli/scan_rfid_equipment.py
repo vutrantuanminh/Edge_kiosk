@@ -26,7 +26,7 @@ if KIOSK_ROOT not in sys.path:
 try:
     from core.config import BACKEND_URL, DEMO_TAGS, RFID_C_BINARY, IS_JETSON
 except ImportError:
-    BACKEND_URL = os.environ.get("KIOSK_BACKEND_URL", "http://localhost:3000/api")
+    BACKEND_URL = os.environ.get("KIOSK_BACKEND_URL", "http://localhost:3002/api")
     DEMO_TAGS = {}
     RFID_C_BINARY = os.path.join(KIOSK_ROOT, "iot", "bin", "rfid_reader_c")
     IS_JETSON = os.path.exists("/etc/nv_tegra_release")

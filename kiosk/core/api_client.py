@@ -55,7 +55,7 @@ class KioskAPIClient:
             detected_ip = detect_backend_ip()
             if not detected_ip:
                 return None
-            candidate_url = f"http://{detected_ip}:3000/api"
+            candidate_url = f"http://{detected_ip}:3002/api"
             res = self.session.get(f"{candidate_url}/equipments", timeout=(1.0, 1.5))
             if res.ok:
                 if candidate_url != self.base_url:

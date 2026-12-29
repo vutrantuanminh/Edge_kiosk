@@ -46,7 +46,7 @@ def detect_backend_ip():
         try:
             sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             sock.settimeout(0.3)
-            if sock.connect_ex((candidate, 3000)) == 0:
+            if sock.connect_ex((candidate, 3002)) == 0:
                 sock.close()
                 return candidate
             sock.close()
@@ -60,7 +60,7 @@ API_URL = os.environ.get(
     "API_URL",
     os.environ.get(
         "BACKEND_URL",
-        os.environ.get("KIOSK_BACKEND_URL", f"http://{DEFAULT_BACKEND_IP}:3000/api")
+        os.environ.get("KIOSK_BACKEND_URL", f"http://{DEFAULT_BACKEND_IP}:3002/api")
     )
 ).rstrip("/")
 

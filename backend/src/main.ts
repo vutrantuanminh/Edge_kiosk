@@ -62,7 +62,7 @@ async function bootstrap() {
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Kiosk-Key'],
   });
 
-  const port = process.env.PORT ?? 3000;
+  const port = process.env.PORT ?? 3002;
   await app.listen(port, '0.0.0.0');
   console.log(`Backend is running on: http://0.0.0.0:${port}/api`);
 }

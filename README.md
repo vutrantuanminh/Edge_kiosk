@@ -92,7 +92,7 @@ npm run build
 npm run start:prod
 # Hoặc chạy chế độ dev: npm run start:dev
 ```
-*API mặc định chạy tại: `http://0.0.0.0:3000/api`.*
+*API mặc định chạy tại: `http://0.0.0.0:3002/api`.*
 
 ### 2. Khởi chạy Giao diện Kiosk trên Jetson Nano
 Chạy trực tiếp trên Jetson Nano:
@@ -120,7 +120,7 @@ Trên Jetson, để giữ địa chỉ API sau khi khởi động lại, đặt 
 `~/.config/edge-kiosk/runtime.env`. Ví dụ với backend thử trên laptop:
 
 ```sh
-KIOSK_BACKEND_URL=http://192.168.1.3:3001/api
+KIOSK_BACKEND_URL=http://192.168.1.3:3002/api
 ```
 
 Script khởi chạy sẽ đọc file này và biên dịch driver RFID trước khi mở giao diện.
